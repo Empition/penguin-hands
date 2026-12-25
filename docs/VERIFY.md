@@ -2,6 +2,14 @@
 
 Nothing here needs Penguin Hands to be installed. Do as much as you like.
 
+## 0. Is it the file that was tested?
+
+```bash
+sha256sum penguinhands.py
+```
+
+Compare the result with the [changelog](../CHANGELOG.md).
+
 ## 1. Read it
 
 The whole program is `penguinhands.py`. Good places to start:

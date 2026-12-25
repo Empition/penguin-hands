@@ -48,7 +48,7 @@ You need all three:
 **Short version:** open Konsole and paste
 
 ```bash
-curl -L -o ~/penguinhands.py https://github.com/Empition/penguin-hands/releases/latest/download/penguinhands.py
+curl -L -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
 python3 ~/penguinhands.py install
 ```
 

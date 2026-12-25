@@ -33,7 +33,7 @@ If you don't open the door, nobody comes in. **No answer in 30 seconds means no.
 2. Copy this line, click into Konsole, press **Ctrl+Shift+V** and then **Enter**. It downloads one file:
 
    ```bash
-   curl -L -o ~/penguinhands.py https://github.com/Empition/penguin-hands/releases/latest/download/penguinhands.py
+   curl -L -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
    ```
 
 3. Do the same with this line. It installs it:
