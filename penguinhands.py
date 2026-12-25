@@ -1815,7 +1815,10 @@ def read_config():
 
 def write_config(data):
     if os.path.exists(APP_CONFIG):
-        backup = APP_CONFIG + time.strftime(".backup-%Y%m%d-%H%M%S")
+        backup = first = APP_CONFIG + time.strftime(".backup-%Y%m%d-%H%M%S")
+        number = 2
+        while os.path.exists(backup):           # never overwrite an earlier backup
+            backup, number = f"{first}-{number}", number + 1
         shutil.copy2(APP_CONFIG, backup)
         print("Backup:", backup)
     private_write(APP_CONFIG, json.dumps(data, indent=2, ensure_ascii=False))
