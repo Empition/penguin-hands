@@ -16,6 +16,7 @@ Claude can misunderstand you, make mistakes, or be misled by text on a web page 
 | Claude cannot open the settings and change them with the mouse | opening the settings ends the session first |
 | Read only, chosen folders, messages off | Linux kernel, through bubblewrap |
 | No network in Read only | the sandbox has no network |
+| Nothing seems saved that is not | hidden places in the sandbox are read-only, so saving there fails instead of vanishing |
 | Administrator rights only with your password | polkit's own window; Penguin Hands never sees the password |
 | Emergency stop | checked every 20 milliseconds while a command runs, and before every click and key |
 | Session length | checked at the same places |

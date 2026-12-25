@@ -1128,6 +1128,9 @@ def make_settings_window(was_on):
         win.profiles[name] = b
         row.addWidget(b)
     box.addLayout(row)
+    win.now = W.QLabel()
+    win.now.setStyleSheet("font-weight: bold; padding: 4px;")
+    box.addWidget(win.now)
     for key, (title, options) in CHOICES.items():
         c = W.QComboBox()
         for value, text in options:
@@ -1173,7 +1176,21 @@ def make_settings_window(was_on):
         win.folders.setPlainText("\n".join(v["folders"]))
         win.never.setPlainText("\n".join(v["never"]))
         win.one.setChecked(v["one_click"])
+
+    def show_profile():
+        """Says in words what is selected, because a forgotten click on a profile is easy to miss."""
+        c, free = current(), ("folders", "never", "minutes")
+        name = next((n for n, v in PROFILES.items() if all(c[k] == x for k, x in {**DEFAULTS, **v}.items() if k not in free)), "your own choice")
+        win.now.setText("Selected now: " + name + ("" if name in PROFILES else " (see below)")
+                        + (".  Add at least one folder below." if c["files"] == "chosen" and not c["folders"] else ""))
+        for n, b in win.profiles.items():
+            b.setDown(n == name)
     fill(s)
+    for c in win.combos.values():
+        c.currentIndexChanged.connect(show_profile)
+    win.folders.textChanged.connect(show_profile)
+    win.one.toggled.connect(show_profile)
+    show_profile()
     win.current = current
     return win
 
@@ -1360,11 +1377,14 @@ def sandbox_command(s, command, folder):
     inside = lambda p: any(p == r or p.startswith(r.rstrip("/") + "/") for r in roots)
     for p in paths:
         if inside(p) and os.path.isdir(p):
-            a += ["--tmpfs", p]
+            a += ["--tmpfs", p, "--remount-ro", p]
     for f in SECRET_FILES:
         p = os.path.realpath(os.path.join(HOME, f))
         if inside(p) and os.path.isfile(p):
             a += ["--ro-bind", "/dev/null", p]
+    # The hidden places are empty folders in memory. Make them read-only, or a file "saved" there would silently vanish.
+    if s["files"] != "all" and home_root not in roots:
+        a += ["--remount-ro", home_root]
     if folder is None:
         folder = roots[0] if roots else "/tmp"
     return a + ["--chdir", folder, "/bin/bash", "-c", command]
@@ -1531,6 +1551,8 @@ class Server:
             lines.append("- Do not open or read message or e-mail apps on the screen either.")
         if s["terminal"] != "off" and sandboxed(s):
             lines.append("- The terminal is a sandbox: it cannot open windows or programs on the desktop.")
+            lines.append("- Files in /tmp are gone after each command. Save only in the allowed folders."
+                         if s["terminal"] == "full" else "- Nothing can be saved.")
             gone = [f for f in s["folders"] if s["files"] == "chosen" and not os.path.isdir(os.path.expanduser(f))]
             if gone:
                 lines.append("- These chosen folders do not exist: " + ", ".join(gone))

@@ -48,6 +48,9 @@ for st in ("delete","admin"):
     ok(st+" window looks different",w.windowTitle()!=a.windowTitle() and w.allow.text()!=a.allow.text() and w.banner.isVisible())
     ok(st+": yes is locked for 2 s",not w.allow.isEnabled()); w.allow.click(); ok(st+": early click does nothing",ans["allow"] is False and w.isVisible())
     ok(st+": No is left of Yes",w.deny.x()<w.allow.x()); QtTest.QTest.qWait(1300); w.grab().save(H+"/../"+st+".png"); w.allow.click(); ok(st+": later click allows",ans["allow"] is True,ans)
+m.save_settings({**m.DEFAULTS,**m.PROFILES["Full access"]}); w=m.make_settings_window(True); w.show(); ok("window names the active profile","Selected now: Full access" in w.now.text(),w.now.text())
+w.profiles["Look, don't touch"].click(); ok("after a click on a profile","Selected now: Look, don't touch" in w.now.text() and "Add at least one folder" in w.now.text(),w.now.text()); w.folders.appendPlainText("/x"); ok("folder reminder disappears","Add at least" not in w.now.text())
+w.combos["screen"].setCurrentIndex(0); ok("own mixture","your own choice" in w.now.text(),w.now.text()); w.close()
 # damaged settings
 open(m.SETTINGS,"w").write("{broken"); ok("damaged settings = everything off",m.load_settings()["terminal"]=="off" and not m.describe(m.load_settings()))
 # install / uninstall

@@ -58,7 +58,7 @@ If you are new, click **Look, don't touch**. Then click **Add folder...** and ch
 | Screen only | Claude can also use the mouse and the keyboard |
 | Full access | Claude can do almost everything, with questions before deleting and for administrator rights |
 
-Make sure **Claude may ask for access** is ticked. Click **Save**.
+Under the buttons you read **Selected now: ...** Check that it is what you wanted. Make sure **Claude may ask for access** is ticked. Click **Save**.
 
 You can change this at any time: start menu > **Penguin Hands**.
 
