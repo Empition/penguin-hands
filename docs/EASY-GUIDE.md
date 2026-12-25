@@ -17,7 +17,7 @@ Think of a helper who visits you at home:
 | You say which rooms are off limits | You choose it in the settings |
 | "May I throw this away?" | The **red** window |
 | "May I use your keys?" | The **orange** window, plus your password |
-| You send the helper home | You press **STOP** |
+| You send the helper home at once | You press your **emergency button** |
 
 If you don't open the door, nobody comes in. **No answer in 30 seconds means no.**
 
@@ -62,6 +62,8 @@ Make sure **Claude may ask for access** is ticked. Click **Save**.
 
 You can change this at any time: start menu > **Penguin Hands**.
 
+**One more thing before you start: set up [your emergency button](#your-emergency-button).** It takes one minute.
+
 ## Use it
 
 1. Start the Claude app.
@@ -70,18 +72,45 @@ You can change this at any time: start menu > **Penguin Hands**.
 4. The edge of your screen turns orange. That means: Claude has access now.
 5. When Claude has finished, the orange edge disappears.
 
-## Stop it
+## Your emergency button
 
-Start menu > **Penguin Hands STOP**. Everything ends at once.
+Like the red button on a machine: one key, and Claude has no more access to your PC. Set it up **before** you use Claude for the first time.
 
-It is even better on a key:
+### Set it up
 
-1. Open System Settings > **Shortcuts**.
-2. Click **Add New** > **Command**.
-3. Type `~/.local/bin/penguinhands off`
-4. Choose a key, for example **Pause**.
+1. Open **System Settings** and go to **Keyboard > Shortcuts**.
+2. Click **Add New**, then **Application...**
+3. Type `Penguin` in the search field, choose **Penguin Hands STOP** and confirm.
+4. Click **Penguin Hands STOP** in the list. Under **Custom shortcuts**, click **Add...** and press the key you want.
+5. Click **Apply**.
 
-To let Claude ask again: start menu > **Penguin Hands**, tick **Claude may ask for access**, **Save**.
+**Which key?** One you never press by accident and find without looking. **Pause** is a good one. No Pause key, for example on a laptop? Try **Meta+Esc** (the Windows key and Esc). If KDE says that a key is already in use, choose another one.
+
+### Try it
+
+1. Press your key. The message **"STOPPED. Claude has no access until you switch it on again."** appears.
+2. Try it once more while Claude is working, for example during a harmless question. The orange edge must disappear.
+
+If nothing happens, check in the Shortcuts window that the key is really shown at **Penguin Hands STOP** and that you clicked **Apply**.
+
+### What it does
+
+| When you press it | |
+|---|---|
+| Commands that are running | end at once, also those in the background |
+| Mouse and keyboard | Claude can no longer use them |
+| Screen | Claude can no longer see it |
+| New requests from Claude | are refused, without asking you |
+| Things already done, for example a deleted file | are **not** undone |
+| Programs Claude opened for you, for example a text editor | usually stay open, so you lose no work |
+
+### Forgot the key?
+
+Start menu > **Penguin Hands STOP** does the same.
+
+### Switch it on again
+
+Claude cannot do this. Only you can: start menu > **Penguin Hands**, tick **Claude may ask for access**, **Save**.
 
 ## Good habits
 

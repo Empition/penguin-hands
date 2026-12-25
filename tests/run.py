@@ -131,3 +131,4 @@ for how in ("eof","term"):
 s=S(KWINV="6.8.90"); s.start(); s.call("screenshot",screen=1); s.call("scroll",screen=1,x=5,y=5,steps=1); ok("scroll on the next Plasma = 1",axis(s)==[[0,1]],axis(s)); s.end()
 s=S({"screen":"view","terminal":"off","admin":"off"}); s.start(); ok("view only: click refused",s.call("click",screen=1,x=1,y=1)[1] and not s.call("screenshot",screen=1)[1]); ok("terminal off",s.call("run_command",command="ls")[1]); ok("admin off",s.call("run_admin",command="id",reason="x")[1]); s.end()
 print(f"\n{n-len(bad)} of {n} passed"+(": FAILED "+"; ".join(bad) if bad else ""))
+sys.exit(1 if bad else 0)

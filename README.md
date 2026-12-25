@@ -54,6 +54,19 @@ python3 ~/penguinhands.py install
 
 It tells you if something is missing, waits until you have closed the Claude app, makes a backup of the app's settings and then opens the settings window. Nothing is allowed until you choose it.
 
+## Set your emergency button
+
+**Do this right after installing.** One key on your keyboard then takes the PC away from Claude at once, whatever it is doing:
+
+1. Open **System Settings > Keyboard > Shortcuts**.
+2. Click **Add New > Application...** and choose **Penguin Hands STOP**.
+3. Give it a key you never press by accident, for example **Pause**, and click **Apply**.
+4. **Try it:** press the key. A message says that Claude is stopped.
+
+What happens when you press it: running commands end, mouse and keyboard are yours again, the orange edge disappears, and every new request is refused. **Claude cannot switch itself on again. Only you can**, in the start menu > **Penguin Hands** > tick **Claude may ask for access** > **Save**.
+
+What it cannot do: undo things that are already done. [More in the easy guide](docs/EASY-GUIDE.md#your-emergency-button).
+
 ## What you will see
 
 | Claude wants to start | Claude wants to delete | Claude wants administrator rights |
@@ -62,7 +75,7 @@ It tells you if something is missing, waits until you have closed the Claude app
 
 - **No answer in 30 seconds means no.**
 - **An orange edge** on the screen shows that Claude has access.
-- **Stop at any time:** start menu > **Penguin Hands STOP**, or a key you choose.
+- **Stop at any time:** press your [emergency button](#set-your-emergency-button), or start menu > **Penguin Hands STOP**.
 
 ---
 

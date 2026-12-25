@@ -64,3 +64,4 @@ E={**os.environ,"XDG_CURRENT_DESKTOP":"KDE","XDG_SESSION_TYPE":"wayland","PATH":
 r=subprocess.run([sys.executable,prog,"install"],capture_output=True,text=True,env=E); ok("missing parts: says what to type, changes nothing",r.returncode==1 and "sudo " in r.stderr and "Nothing was changed" in r.stderr and open(cfg).read()==before,r.stderr[-300:]); print("       ",r.stderr.strip().replace("\n"," / "))
 r=subprocess.run([sys.executable,prog,"install"],capture_output=True,text=True,env={**E,"XDG_CURRENT_DESKTOP":"GNOME"}); ok("wrong desktop: clear sentence","needs the KDE Plasma desktop" in r.stderr and open(cfg).read()==before,r.stderr[-300:])
 print(f"\n{n-len(bad)} of {n} passed",bad or "")
+sys.exit(1 if bad else 0)

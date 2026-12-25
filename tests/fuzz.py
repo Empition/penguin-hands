@@ -16,3 +16,4 @@ for i in range(1200):
 s.raw({"jsonrpc":"2.0","id":7777,"method":"tools/call","params":[1]}); print("odd params answered:",s.wait(7777,3) is not None)
 print("lost",lost,"unexpected",len(unexpected)); [print(u) for u in list(unexpected)[:8]]
 print("still works:",s.call("run_command",command="echo fine")[0]); s.end()
+sys.exit(1 if lost or unexpected else 0)

@@ -5,7 +5,7 @@ Independent project. Not made, approved or supported by Anthropic. Licence: MIT 
   penguinhands install      add it to the Claude app, then choose your settings
   penguinhands uninstall    take it out again ("uninstall all" also deletes the settings, the log and the program)
   penguinhands settings     choose what Claude may use (also in the start menu: Penguin Hands)
-  penguinhands off          EMERGENCY STOP: blocks everything at once (put this on a key, see README)
+  penguinhands off          EMERGENCY STOP: blocks everything at once (put 'Penguin Hands STOP' on a key, see README)
   penguinhands on           allow Claude to ask again
   penguinhands status | check | log
 
@@ -1896,9 +1896,11 @@ def cmd_install(_):
     print("Now choose your settings in the window that opens.")
     subprocess.run([sys.executable, target, "settings"])
     print("\nDone. Now start the Claude app and ask it, for example: Please check how much free space my PC has.\n"
-          "\nTo stop Claude at any time: start menu > Penguin Hands STOP.\n"
-          "Better, put it on a key: System Settings > Shortcuts > Add New > Command, then type\n"
-          f"  {target} off\nand choose a key, for example Pause.")
+          "\nSET YOUR EMERGENCY BUTTON NOW (one minute):\n"
+          "  1. System Settings > Keyboard > Shortcuts > Add New > Application...\n"
+          "  2. Choose 'Penguin Hands STOP'\n"
+          "  3. Give it a key, for example Pause, and click Apply\n"
+          "That key stops Claude at once. The start menu entry 'Penguin Hands STOP' does the same.")
     if not session_minutes():
         print("\n*** CONTROL IS STILL OFF. Claude cannot ask for access. To switch it on:  ~/.local/bin/penguinhands on ***")
 

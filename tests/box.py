@@ -40,3 +40,4 @@ print("Personal files off"); s=S({"files":"off","confirm":"never"}); plant(s); s
 print("Folder missing or home itself"); s=S({"files":"chosen","folders":["~/gone","/"],"confirm":"never"}); plant(s); s.start(); ok("/ is not accepted",not raw(s,"Documents/private.txt")); s.end()
 s=S({"files":"chosen","folders":["~"],"confirm":"never"}); plant(s); s.start(); ok("home chosen: secrets still hidden",raw(s,"Documents/private.txt") and not any(raw(s,p) for p in SEC[:6])); s.end()
 print(f"\n{n-len(bad)} of {n} passed",("FAILED "+"; ".join(bad)) if bad else "")
+sys.exit(1 if bad else 0)
