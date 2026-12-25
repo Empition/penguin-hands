@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+import sys,os,time
+from PIL import Image
+out=sys.argv[-1]
+open(os.environ["T"]+"/spectacle.calls","a").write(out+"\n")
+if out.endswith("bmp") and os.path.exists(os.environ["T"]+"/nobmp"): sys.exit(1)
+time.sleep(.2)
+im=Image.new("RGB",(4608,1564),(10,20,30)); im.paste((200,0,0),(2560,0,4608,1152))
+if os.path.exists(os.environ["T"]+"/noise"): im=Image.frombytes("RGB",(576,196),os.urandom(576*196*3)).resize((4608,1568)).crop((0,0,4608,1564))
+im.save(out+".tmp",out.rsplit(".",1)[1].upper()); os.rename(out+".tmp",out); time.sleep(.2)

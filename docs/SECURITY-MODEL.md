@@ -1,0 +1,50 @@
+# Security model
+
+What Penguin Hands protects against, what it does not, and why.
+
+## The idea
+
+Claude can misunderstand you, make mistakes, or be misled by text on a web page or in a file. Penguin Hands assumes that this will happen some day and limits what follows from it.
+
+## Really enforced
+
+| Rule | How |
+|---|---|
+| No tool works before you click Allow | every tool passes `Server.need` first |
+| No answer, a crash or a broken window means no | only the exact answer `allow: true` from the window counts |
+| Claude cannot click the question itself | the server handles no other tool while a question is open |
+| Claude cannot open the settings and change them with the mouse | opening the settings ends the session first |
+| Read only, chosen folders, messages off | Linux kernel, through bubblewrap |
+| No network in Read only | the sandbox has no network |
+| Administrator rights only with your password | polkit's own window; Penguin Hands never sees the password |
+| Emergency stop | checked every 20 milliseconds while a command runs, and before every click and key |
+| Session length | checked at the same places |
+
+## Only a safety net
+
+With **Terminal: Full** and **All files**, a command runs with your normal user rights. The rules for passwords, login files, "Never touch", deleting and Penguin Hands's own files then only **read the text of the command**. That catches mistakes and honest attempts. It does **not** stop someone who hides a command on purpose, for example inside a script or an encoded text.
+
+The text check is also strict in the other direction: a harmless command that merely contains the word `sudo` is refused.
+
+**If you need a hard limit, choose Read only or Only the folders below.**
+
+## Not protected
+
+- **What is on your screen.** With the screen on, Claude sees everything visible, including messages. Close what it should not see.
+- **Programs with mouse and keyboard.** With "View, mouse and keyboard", Claude can use any open program, for example a file manager or a terminal window. The red question belongs to the terminal tool only and does **not** appear for a deletion made with the mouse.
+- **What Claude sees goes to Anthropic** through the Claude app, as with everything you send there.
+- **System files** can be read in all terminal modes, as any program of yours can read them.
+- **Other programs on your PC.** Penguin Hands does not defend against malware that already runs as your user.
+- **Mistakes in what you approve.** If you click yes to a wrong command, it runs.
+
+## Always blocked in the terminal
+
+SSH and GPG keys, KDE wallet and keyrings, browser profiles, the Claude app's settings, saved logins of common tools (Git, GitHub, Docker, AWS, Azure, Google Cloud, Kubernetes, npm, PyPI, rclone, Codex), Bitwarden, password-store and KeePass files. In the restricted modes the sandbox hides the ones with a known location. In Full mode it is the text check. The full list is in `SECRET_DIRS`, `SECRET_FILES` and `SECRET_TEXT`. It cannot be complete.
+
+## Sensible use
+
+1. Start with **Look, don't touch**.
+2. Give the emergency stop a key and try it once.
+3. Keep "Ask me again before" on **Deleting data** or **Every change**.
+4. Read the command in the red and orange windows before you click.
+5. Have a backup.

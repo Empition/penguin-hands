@@ -1,0 +1,2 @@
+#!/bin/bash
+printf 'Output: 1 DP-1 aa\n\tenabled\n\tconnected\n\tGeometry: 0,124 2560x1440\nOutput: 2 HDMI-1 bb\n\tenabled\n\tGeometry: 2560,0 2048x1152\n'

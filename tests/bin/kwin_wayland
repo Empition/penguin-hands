@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "kwin ${KWINV:-6.8.4}"
