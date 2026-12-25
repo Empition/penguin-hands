@@ -126,6 +126,7 @@ Claude cannot do this. Only you can: start menu > **Penguin Hands**, tick **Clau
 | Claude says it has no such tool | Quit the Claude app completely, start it again, and write in a **new** chat |
 | "Control is OFF" | Start menu > Penguin Hands, tick **Claude may ask for access**, Save |
 | No window appears | Look at all monitors. No answer means no, so nothing has happened. Ask Claude to try again |
+| Konsole shows many lines that begin with `kf.kio` | Harmless messages from KDE's folder window. Ignore them |
 | Anything else | Type `~/.local/bin/penguinhands check` in Konsole. It shows what is missing |
 
 ## Remove it
