@@ -60,6 +60,13 @@ for c in ["sudo -n true","echo a | sudo tee x","su -","cat ~/.ssh/id","cat ~/.co
 before=len(s.ev()); 
 for c in ["touch a1; rm a1","find . -name zz -delete","git stash drop","flatpak uninstall x"]:
     k=len([e for e in s.ev() if e[0]=="ask"]); s.call("run_command",command=c); ok("asks: "+c,len([e for e in s.ev() if e[0]=="ask"])==k+1)
+def asked(c):
+    k=len([e for e in s.ev() if e[0]=="ask"]); open(s.T+"/deny","w").close(); s.call("run_command",command=c); os.remove(s.T+"/deny"); return len([e for e in s.ev() if e[0]=="ask"])>k
+for d in ("old","src"): open(s.home+"/"+d,"w").write("DATA")
+os.makedirs(s.home+"/dir"); open(s.home+"/dir/src","w").write("DATA")
+for c in ["echo z > ~/old","echo z >old","echo z >| old","echo z &> old","mv src old","cp /dev/null ~/old","cp src dir","cp src dir/","cp -t dir src","sed -i s/D/X/ old","sed -Ei.bak s/D/X/ old","echo z | tee old","ls | xargs -I{} cp {} old","bash -c 'echo z > old'","if true; then mv src old; fi","cd /tmp && echo z > x9","echo z > $X","ln -sf src old","node -e \"require('fs').rmSync('old')\"","python3 -c \"open('old','w')\"","python3 -c \"import pathlib;pathlib.Path('old').write_text('')\"","cat > old <<E\nit's\nE"]: ok("asks before overwriting: "+c,asked(c))
+ok("the files are intact",all(open(s.home+"/"+f).read()=="DATA" for f in ("old","src","dir/src")))
+for c in ["echo z > new1","echo z >> old","ls >/dev/null 2>&1","ls 2>/dev/null","echo 'a > b'","cp src new2","cp -n src old","mv src new3","echo z | tee -a old","sed s/D/X/ old","grep D < old","sort old | uniq","python3 -c \"open('old').read()\""]: ok("does not ask: "+c,not asked(c))
 open(s.home+"/keep","w").close(); open(s.T+"/deny","w").close(); r=s.call("run_command",command="rm ~/keep"); ok("Don't allow keeps the file",r[1] and os.path.exists(s.home+"/keep")); os.remove(s.T+"/deny")
 k=len([e for e in s.ev() if e[0]=="ask"]); s.call("run_command",command="ls; echo hi"); ok("harmless command does not ask",len([e for e in s.ev() if e[0]=="ask"])==k)
 t=s.call("run_admin",command="id -u",reason="x")[0]; ok("run_admin","Exit code: 0" in t,t)

@@ -25,6 +25,8 @@ Claude can misunderstand you, make mistakes, or be misled by text on a web page 
 
 With **Terminal: Full** and **All files**, a command runs with your normal user rights. The rules for passwords, login files, "Never touch", deleting and Penguin Hands's own files then only **read the text of the command**. That catches mistakes and honest attempts. It does **not** stop someone who hides a command on purpose, for example inside a script or an encoded text.
 
+"Deleting data" includes replacing the content of a file that already exists, for example with `>`, `mv`, `cp` or `sed -i`. Writing a new file does not ask.
+
 The text check is also strict in the other direction: a harmless command that merely contains the word `sudo` is refused.
 
 **If you need a hard limit, choose Read only or Only the folders below.**
