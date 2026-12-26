@@ -11,7 +11,7 @@ In 0.9.0, a command in those two sandbox modes could leave something behind that
 - The sandbox no longer sees the Claude app's environment variables, only a short list such as `HOME`, `PATH` and the language.
 - 106 new checks in `tests/startup.py`.
 
-Thanks to the person who reported the first two points. Tested with a simulated KDE; not yet on a live Plasma session.
+Thanks to the person who reported the first two points. Tested live on one PC (Nobara 44, KDE Plasma 6.8.4, bubblewrap 0.12): 22 write attempts refused, everyday work, the purple window (no answer and yes), and the emergency button. The other checks ran with a simulated KDE.
 
 SHA-256 of `penguinhands.py` 0.9.1:
 `b415fbe09779b0d1eeee607149c318297099426634de4534ef9e19d1a341ad4f`
