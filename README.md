@@ -4,6 +4,17 @@
 
 You write in the Claude app what you want, in your own words. Claude can then do it on your PC: look, click, type and run commands. Before it starts, a window asks you. No answer means no.
 
+## What's new in 0.9.1 (26 December 2026)
+
+**A security update. Please install it if you use "Messages off" with "All files", or chose your whole home folder.**
+
+- **Closed a gap:** a sandboxed command can no longer leave something behind that runs later by itself, or replace Penguin Hands or the Claude app's settings.
+- **New purple window:** if a task really has to change startup files or installed programs, Claude asks you, and your yes counts for that one command.
+- **Less to see:** the sandbox no longer gets the Claude app's variables, which can hold keys.
+- **Everyday work stays the same.** Your settings are kept.
+
+To update, repeat the [installation](docs/EASY-GUIDE.md#install-it). All details: [changelog](CHANGELOG.md).
+
 ## Why I made this
 
 I made this for enthusiasts who want to use AI to improve and optimise Linux.
@@ -73,6 +84,7 @@ What it cannot do: undo things that are already done. [More in the easy guide](d
 |---|---|---|
 | ![Session window](docs/window-session.png) | ![Red window](docs/window-delete.png) | ![Orange window](docs/window-admin.png) |
 
+- **A purple window** ([picture](docs/window-startup.png)) asks before a sandboxed command may change startup files or installed programs. Your yes counts once.
 - **No answer in 30 seconds means no.**
 - **An orange edge** on the screen shows that Claude has access.
 - **Stop at any time:** press your [emergency button](#set-your-emergency-button), or start menu > **Penguin Hands STOP**.
@@ -93,7 +105,7 @@ Don't trust it, check it. The whole program is **one readable Python file**, [`p
 
 **In one paragraph:** a local MCP server over stdio, started by the Claude desktop app. The terminal runs bash, inside bubblewrap when the settings are restricted. Input goes through KDE's `org.freedesktop.portal.RemoteDesktop`, screenshots through Spectacle, administrator commands through polkit with your password every time. Every tool call needs a session the user has approved.
 
-**Please note before you choose "Full" with "All files":** that mode is **not a sandbox**. Its limits read the text of a command and can be tricked. Read only, chosen folders and "messages off" are enforced by the kernel.
+**Please note before you choose "Full" with "All files":** that mode is **not a sandbox**. Its limits read the text of a command and can be tricked. Read only, chosen folders and "messages off" are enforced by the kernel. (Versions before 0.9.1 had a [gap](CHANGELOG.md) there. Please update.)
 
 It was written with Claude and has **not** had an independent security review. If you can do one, please do.
 
