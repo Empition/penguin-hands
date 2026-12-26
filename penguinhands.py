@@ -21,7 +21,7 @@ How it works:
   * The emergency stop also ends background jobs that Claude started. Desktop programs started with "setsid -f" stay open.
   * It opens no network ports and sends nothing anywhere by itself. What Claude sees goes to the Claude app.
 """
-import base64, fcntl, io, json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import base64, fcntl, io, json, os, queue, re, shlex, shutil, signal, subprocess, sys, tempfile, threading, time
 from shutil import which
 
 VERSION = "0.9.0"
@@ -1258,11 +1258,84 @@ OWN_TEXT = r"penguinhands|claude_desktop_config|claude-(screen|terminal)|claude-
 MESSAGE_TEXT = r"thunderbird|discord|whatsie|TelegramDesktop|\bSignal\b|\bSlack\b|akonadi|kmail|local-mail|evolution"
 DELETES = (r"\b(rm|rmdir|unlink|shred|truncate|dd|mkfs\S*|wipefs|parted|fdisk|sfdisk|sgdisk|blkdiscard|srm)\b|-delete\b|--delete\b"
            r"|\bgit\s+(clean|reset|checkout|restore)\b|\brmtree\b|\bos\.remove\b|\bsubvolume\s+delete\b|\btrash\b"
-           r"|\bgit\s+(stash\s+(drop|clear)|branch\s+.*-D)\b|\b(flatpak|pipx?3?)\s+(uninstall|remove)\b|\bos\.truncate\b")
+           r"|\bgit\s+(stash\s+(drop|clear)|branch\s+.*-D)\b|\b(flatpak|pipx?3?)\s+(uninstall|remove)\b|\bos\.truncate\b"
+           r"|\b(rm|unlink|truncate|writeFile|rename|copyFile)Sync\b|\.unlink\(|\bwrite_(text|bytes)\(|\bshutil\.(move|copy\w*)\b"
+           r"|\bos\.(replace|rename)\b|\bopen\([^()]*,\s*(mode\s*=\s*)?['\"]w")
 CHANGES = (r"\b(dnf5?|rpm|flatpak|nobara-sync|pip3?|pipx|npm|cargo|gem|fwupdmgr|dkms|dracut|akmods|systemctl|loginctl|reboot|shutdown"
            r"|poweroff|halt|kill|pkill|killall|crontab|at|curl|wget|ssh|scp|sftp|rsync|nc|ncat|gh|rclone|mail|chmod|chown|chattr"
            r"|setfacl|ln|mv|cp|install|tee|touch|mkdir|eval|base64|xxd|python3?|perl|ruby|node|php|bash|sh|zsh|awk|xargs|env"
            r"|busctl|gdbus|dbus-send|kscreen-doctor|gsettings|dconf)\b|git\s+push|>|\bsed\b.*-i|kwriteconfig|plasma-apply|qdbus")
+
+
+COPIES = {"cp", "mv", "install"}
+SHELLS = {"bash", "sh", "zsh", "dash"}
+PREFIXES = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time", "command", "exec", "nohup", "nice", "env", "setsid"}
+
+
+def overwrites(command, folder, depth=0):
+    """Can this command replace the content of a file that already exists? Whatever can't be read clearly counts as yes.
+    Like all text rules this catches mistakes, not someone who hides a command on purpose."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+    try:
+        tokens = list(lexer)
+    except ValueError:                          # for example an apostrophe in the text of a here-document
+        return re.search(r">|\b(cp|mv|install|tee|sed|perl|rsync|ln|curl|wget)\b", command) is not None
+    moved = re.search(r"\b(cd|pushd|popd)\b", command)
+
+    def exists(name, inside=None):
+        if re.search(r"[$`*?\[{]", name) or moved and not name.startswith(("/", "~")):
+            return True
+        path = os.path.join(folder, os.path.expanduser(name))
+        if inside is not None and os.path.isdir(path):
+            return any(exists(os.path.join(path, os.path.basename(i.rstrip("/")))) for i in inside)
+        return os.path.lexists(path) and not re.match(r"/dev/(null|stdout|stderr|tty|fd/\d+)$", path)
+
+    parts, words, skip = [], [], False
+    for i, token in enumerate(tokens):
+        if skip:
+            skip = False
+        elif not re.fullmatch(r"[();<>|&\n]+", token):
+            words.append(token)
+        elif "<" in token or ">" in token:
+            target = tokens[i + 1] if i + 1 < len(tokens) else ""
+            skip = "(" not in token
+            if ">" in token and ">>" not in token and skip and not (token.endswith("&") and re.fullmatch(r"\d+|-", target)) and exists(target):
+                return True
+        else:
+            parts.append(words)
+            words = []
+    for words in parts + [words]:
+        while words and (words[0] in PREFIXES or re.match(r"\w+=", words[0])):
+            words = words[1:]
+        if not words:
+            continue
+        name, args = os.path.basename(words[0]), words[1:]
+        flags = [a for a in args if a.startswith("-") and a != "-"]
+        names = [a for a in args if a not in flags]
+        short = "".join(a[1:] for a in flags if not a.startswith("--"))
+        if name in ("xargs", "find", "parallel") and any(os.path.basename(a) in COPIES | {"tee", "sed", "perl"} for a in names):
+            return True
+        if name == "eval" or name in SHELLS and "c" in short:
+            if depth > 3 or overwrites(" ".join(args) if name == "eval" else (names or [""])[0], folder, depth + 1):
+                return True
+        elif name in COPIES and "n" not in short and "--no-clobber" not in flags and not (name == "install" and "d" in short):
+            if "t" in short or any(a.startswith("--target-directory") for a in flags) or len(names) > 1 and exists(names[-1], names[:-1]):
+                return True
+        elif name == "tee" and "a" not in short and "--append" not in flags:
+            if any(map(exists, names)):
+                return True
+        elif name in ("sed", "perl") and any(re.match(r"-[a-zA-Z]*i|--in-place", a) for a in flags):
+            return True
+        elif name == "ln" and ("f" in short or "--force" in flags):
+            return True
+        elif name == "rsync" and "n" not in short and "--dry-run" not in flags:
+            return True
+        elif name in ("curl", "wget"):
+            wanted = ("-o", "--output") if name == "curl" else ("-O", "--output-document")
+            if any(a in wanted and b != "-" and exists(b) for a, b in zip(args, args[1:])):
+                return True
+    return False
 
 
 def clean_output(text):
@@ -1605,8 +1678,9 @@ class Server:
         check_command(command, folder or "", s)
         if s["terminal"] == "full":
             pattern = {"delete": DELETES, "changes": DELETES + "|" + CHANGES, "never": None}[s["confirm"]]
-            if pattern and re.search(pattern, command, re.I):
-                deletes = re.search(DELETES, command, re.I)
+            base = folder or next((f for f in map(os.path.expanduser, s["folders"]) if s["files"] == "chosen" and os.path.isdir(f)), HOME)
+            deletes = pattern and (re.search(DELETES, command, re.I) or overwrites(command, base))
+            if pattern and (deletes or re.search(pattern, command, re.I)):
                 self.confirm("Allow this command? It " + ("can delete or overwrite data." if deletes else "can change something."),
                              command, "Why: " + (reason.strip() or "Claude gave no reason."), "delete" if deletes else None)
                 self.need("terminal", "full")
