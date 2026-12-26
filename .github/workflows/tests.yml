@@ -13,7 +13,7 @@ jobs:
       - name: Run all tests
         run: |
           export PATH="$HOME/v/bin:$PATH"
-          for t in box startup run win fuzz realask; do
+          for t in box startup overwrite run win fuzz realask; do
             echo "== $t"
             python tests/$t.py penguinhands.py || { echo "FAILED: $t"; exit 1; }
           done

@@ -27,6 +27,8 @@ Claude can misunderstand you, make mistakes, or be misled by text on a web page 
 
 With **Terminal: Full** and **All files**, a command runs with your normal user rights. The rules for passwords, login files, "Never touch", deleting and Penguin Hands's own files then only **read the text of the command**. That catches mistakes and honest attempts. It does **not** stop someone who hides a command on purpose, for example inside a script or an encoded text.
 
+"Deleting data" includes replacing the content of a file that is already there, for example with `>`, `mv`, `cp`, `tee`, `sed -i` or `unzip -o`. The red window names the files where it can. It does not ask for new files, for adding to the end of a file, for `sed -i.bak` (which keeps the old file), or for files that Claude wrote itself in the same run of the Claude app and that nobody has changed since. Programs with their own way of writing files, for example an office program, are not recognised.
+
 The text check is also strict in the other direction: a harmless command that merely contains the word `sudo` is refused.
 
 **If you need a hard limit, choose Read only or Only the folders below.**

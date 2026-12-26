@@ -68,5 +68,7 @@ ok("backups in the same second are all kept",[json.load(open(cfg+".backup-same"+
 E={**os.environ,"XDG_CURRENT_DESKTOP":"KDE","XDG_SESSION_TYPE":"wayland","PATH":"/usr/bin:/bin"}; before=open(cfg).read()
 r=subprocess.run([sys.executable,prog,"install"],capture_output=True,text=True,env=E); ok("missing parts: says what to type, changes nothing",r.returncode==1 and "sudo " in r.stderr and "Nothing was changed" in r.stderr and open(cfg).read()==before,r.stderr[-300:]); print("       ",r.stderr.strip().replace("\n"," / "))
 r=subprocess.run([sys.executable,prog,"install"],capture_output=True,text=True,env={**E,"XDG_CURRENT_DESKTOP":"GNOME"}); ok("wrong desktop: clear sentence","needs the KDE Plasma desktop" in r.stderr and open(cfg).read()==before,r.stderr[-300:])
+T=tempfile.mkdtemp(); open(T+"/systemctl","w").write("#!/bin/sh\necho XDG_CONFIG_DIRS=/home/x/.config/kdedefaults:/etc/xdg\necho XDG_MENU_PREFIX=plasma-\necho \"QT_X=\\$'a b'\"\necho MY_TOKEN=hunter2\n"); os.chmod(T+"/systemctl",0o755); open(T+"/h","w").write(m.HELPER)
+r=subprocess.run(["bash",T+"/h","env"],capture_output=True,text=True,env={"PATH":T+":"+os.environ["PATH"],"HOME":T}).stdout.split("\n"); ok("the start helper passes on what KDE programs need, and nothing else","XDG_CONFIG_DIRS=/home/x/.config/kdedefaults:/etc/xdg" in r and "XDG_MENU_PREFIX=plasma-" in r and "QT_X=a b" in r and not any("hunter2" in x for x in r),r)
 print(f"\n{n-len(bad)} of {n} passed",bad or "")
 sys.exit(1 if bad else 0)
