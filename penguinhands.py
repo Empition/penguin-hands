@@ -1279,7 +1279,7 @@ STARTUP_IF_THERE = [            # only when the tool is in use, so that no empty
     ".deno/bin", ".npm-global", ".dotnet/tools", "go/bin", ".ipython", ".jupyter", ".pythonrc", ".local/pipx", ".local/share/pipx",
     ".local/share/uv", ".local/share/nvim", ".config/JetBrains"]
 OWN_FILES = [".local/bin/penguinhands", ".local/share/applications/penguinhands.desktop", ".local/share/applications/penguinhands-stop.desktop"]
-ENV_KEEP = (r"HOME|USER|LOGNAME|PATH|SHELL|LANG|LC_\w+|TERM|TZ|XDG_(CONFIG|DATA|CACHE|STATE)_HOME|XDG_(DATA|CONFIG)_DIRS"
+ENV_KEEP = (r"HOME|USER|LOGNAME|PATH|SHELL|LANG|LC_\w+|TERM|TZ|XDG_(CONFIG|DATA|CACHE|STATE)_HOME|XDG_(DATA|CONFIG)_DIRS|XDG_MENU_PREFIX"
             r"|SSL_CERT_(FILE|DIR)|(HTTPS?|NO|ALL)_PROXY|(https?|no|all)_proxy")
 ADMIN_WORDS = r"\b(sudo|su|pkexec|doas|run0|kdesu|passwd)\b"
 SECRET_TEXT = (r"\.ssh\b|\.gnupg|kwallet|\.claude\.json|\.credentials|\.git-credentials|Login Data|\bCookies\b|BraveSoftware|google-chrome"
@@ -2345,9 +2345,11 @@ class Server:
 
 # ---------- commands for the user ----------
 # The app starts local tools with almost no session settings, so this small helper restores the ones the desktop needs.
+# XDG_CONFIG_DIRS and XDG_MENU_PREFIX matter: without them, a KDE program started by Claude and the desktop itself rebuild their
+# common program list (~/.cache/ksycoca6*) in turn, several times a second, and the whole screen stutters.
 HELPER = """#!/bin/bash
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-while IFS= read -r line; do eval "export $line"; done < <(systemctl --user show-environment 2>/dev/null | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP|XDG_DATA_DIRS|LANG|QT_[A-Z_]+|KDE_[A-Z_]+)=')
+while IFS= read -r line; do eval "export $line"; done < <(systemctl --user show-environment 2>/dev/null | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP|XDG_DATA_DIRS|XDG_CONFIG_DIRS|XDG_MENU_PREFIX|LANG|QT_[A-Z_]+|KDE_[A-Z_]+)=')
 exec "$@"
 """
 NAME = "penguinhands"

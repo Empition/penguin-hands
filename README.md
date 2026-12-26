@@ -6,7 +6,7 @@ You write in the Claude app what you want, in your own words. Claude can then do
 
 ## What's new
 
-**0.9.2:** "Deleting data" now also asks before a command overwrites a file that is already there, and the red window names the file.
+**0.9.2:** "Deleting data" now also asks before a command overwrites a file that is already there, and the red window names the file. It also fixes a stutter of the whole screen while a KDE program started by Claude was open.
 
 **0.9.1, a security update:** a sandboxed command can no longer leave something behind that runs later by itself. **Please update if you have 0.9.0** and use "Messages off" with "All files", or chose your whole home folder.
 

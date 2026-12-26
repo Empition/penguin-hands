@@ -6,12 +6,13 @@
 
 - The red window names the files that would be replaced, where it can.
 - No question for new files, for adding to the end of a file, for `sed -i.bak`, or for files Claude wrote itself and nobody has changed since.
+- **Fixed: the whole screen could stutter** (visible in videos) while a KDE program that Claude had started, such as the file manager, was open. Two settings were missing for it, so KDE rebuilt its program list again and again. **To get this fix, install again; copying the file is not enough.**
 - 121 new checks in `tests/overwrite.py`: what must ask, and everyday commands that must not.
 
-The idea came from [Kamvia](https://github.com/Kamvia) in pull request #1. Thank you! The code here is a new version of it. Tested with a simulated KDE.
+The idea came from [Kamvia](https://github.com/Kamvia) in pull request #1. Thank you! The code here is a new version of it. Tested live on one PC (Nobara 44, KDE Plasma 6.8.4): new files and own files without a question, the red window with no and with yes.
 
 SHA-256 of `penguinhands.py` 0.9.2:
-`37501d8e7b5ede1063d0ab378bca6b82a889efe28829794ab83ec4afdd6edea9`
+`a597d0d606ff0c179145fbf2e0506a70bcb80e62991fb8c69e4892a4c57cd159`
 
 ## 0.9.1 (beta)
 
