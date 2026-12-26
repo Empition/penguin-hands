@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.2 (beta)
+
+**"Deleting data" now also asks before a command replaces a file that is already there.** The red window said "delete or overwrite", but for commands like `echo > file`, `mv`, `cp`, `tee` or `sed -i` it did not appear.
+
+- The red window names the files that would be replaced, where it can.
+- No question for new files, for adding to the end of a file, for `sed -i.bak`, or for files Claude wrote itself and nobody has changed since.
+- 121 new checks in `tests/overwrite.py`: what must ask, and everyday commands that must not.
+
+The idea came from [Kamvia](https://github.com/Kamvia) in pull request #1. Thank you! The code here is a new version of it. Tested with a simulated KDE.
+
+SHA-256 of `penguinhands.py` 0.9.2:
+`37501d8e7b5ede1063d0ab378bca6b82a889efe28829794ab83ec4afdd6edea9`
+
 ## 0.9.1 (beta)
 
 Security fix. **Please update if you use "Messages off" with "All files", or chose your whole home folder under "Only the folders below".**

@@ -22,10 +22,10 @@ How it works:
   * The emergency stop also ends background jobs that Claude started. Desktop programs started with "setsid -f" stay open.
   * It opens no network ports and sends nothing anywhere by itself. What Claude sees goes to the Claude app.
 """
-import base64, fcntl, io, json, os, queue, re, select, shutil, signal, stat, subprocess, sys, tempfile, threading, time
+import base64, fcntl, glob, io, json, os, queue, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 from shutil import which
 
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                      "penguinhands")
@@ -1290,11 +1290,272 @@ OWN_TEXT = r"penguinhands|claude_desktop_config|claude-(screen|terminal)|claude-
 MESSAGE_TEXT = r"thunderbird|discord|whatsie|TelegramDesktop|\bSignal\b|\bSlack\b|akonadi|kmail|local-mail|evolution"
 DELETES = (r"\b(rm|rmdir|unlink|shred|truncate|dd|mkfs\S*|wipefs|parted|fdisk|sfdisk|sgdisk|blkdiscard|srm)\b|-delete\b|--delete\b"
            r"|\bgit\s+(clean|reset|checkout|restore)\b|\brmtree\b|\bos\.remove\b|\bsubvolume\s+delete\b|\btrash\b"
-           r"|\bgit\s+(stash\s+(drop|clear)|branch\s+.*-D)\b|\b(flatpak|pipx?3?)\s+(uninstall|remove)\b|\bos\.truncate\b")
+           r"|\bgit\s+(stash\s+(drop|clear)|branch\s+.*-D)\b|\b(flatpak|pipx?3?)\s+(uninstall|remove)\b|\bos\.truncate\b"
+           r"|\.unlink\(|\b(rm|rmdir|unlink|truncate)Sync\b")
 CHANGES = (r"\b(dnf5?|rpm|flatpak|nobara-sync|pip3?|pipx|npm|cargo|gem|fwupdmgr|dkms|dracut|akmods|systemctl|loginctl|reboot|shutdown"
            r"|poweroff|halt|kill|pkill|killall|crontab|at|curl|wget|ssh|scp|sftp|rsync|nc|ncat|gh|rclone|mail|chmod|chown|chattr"
            r"|setfacl|ln|mv|cp|install|tee|touch|mkdir|eval|base64|xxd|python3?|perl|ruby|node|php|bash|sh|zsh|awk|xargs|env"
            r"|busctl|gdbus|dbus-send|kscreen-doctor|gsettings|dconf)\b|git\s+push|>|\bsed\b.*-i|kwriteconfig|plasma-apply|qdbus")
+
+
+class Overwrites:
+    """Which existing files can this command replace? It reads the text of the command, like all rules in Full mode: that catches
+    mistakes, not someone who hides a command on purpose. What it cannot read clearly counts as "can overwrite"."""
+    WRAPPERS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time", "command", "exec", "nohup", "env", "setsid", "builtin"}
+
+    def __init__(self, command, folder, fresh=(), mine=None, depth=0):
+        self.files, self.unclear, self.written = [], False, []      # replaced files, not readable, files that get new content
+        self.cwd, self.vars, self.fresh, self.mine, self.depth = folder, {"HOME": HOME, "PWD": folder}, fresh, mine or {}, depth
+        try:
+            self.read(command)
+        except (ValueError, IndexError, OSError, RecursionError, re.error):
+            self.unclear = True
+
+    def read(self, command):
+        command = re.sub(r"\$\(mktemp\b[^()]*\)|`mktemp\b[^`]*`", "/tmp/.not-there-yet", command)
+        command = re.sub(r"\$\(xdg-user-dir (\w+)\)", lambda m: user_dir(m[1]) or m[0], command)
+        for m in re.finditer(r"\b(python[\d.]*|node)\b[^\n]*<<-?\s*(['\"]?)(\w+)\2[^\n]*\n(.*?)(?:\n\s*\3(?=\n|\)|$)|\Z)", command, flags=re.S):
+            self.script(m[4])
+        command = re.sub(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?(?:\n\s*\2(?=\n|\)|$)|\Z)", r"\3", command, flags=re.S)       # text of here-documents
+
+        def split(text):
+            lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+            lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+            return list(lexer)
+        try:
+            try:
+                tokens = split(command)
+            except ValueError:                                      # an apostrophe in a comment
+                tokens = split(re.sub(r"(?m)(^|\s)#.*$", "", command))
+        except ValueError:
+            self.unclear = re.search(r">|\b(cp|mv|tee|sed|perl|install)\b", command) is not None
+            return
+        words, outside, i = [], [], 0
+        while i < len(tokens):
+            token = tokens[i]
+            i += 1
+            if not re.fullmatch(r"[();<>|&\n]+", token):
+                words.append(token)
+            elif re.search("[<>]", token) and "(" not in token:
+                target = tokens[i] if i < len(tokens) else ""
+                i += 1
+                if ">" in token and not (token.endswith("&") and re.fullmatch(r"\d+|-", target)):
+                    self.replace([target], append=">>" in token, whole=True)
+            else:
+                self.simple(words)
+                words = []
+                for c in token:
+                    if c == "(":
+                        outside.append(self.cwd)
+                    elif c == ")" and outside:
+                        self.cwd = outside.pop()
+        self.simple(words)
+
+    def is_fresh(self, p):
+        """Places that hold nothing of the user's, like /tmp inside the sandbox."""
+        return p.startswith(self.fresh) and not p.startswith(HOME.rstrip("/") + "/")
+
+    def places(self, name):
+        """The files a word stands for, or None if that cannot be known here."""
+        def value(m):
+            found = self.vars.get(m[1] or m[2])
+            return m[0] if found is None else found
+        name = re.sub(r"\$(?:\{(\w+)\}|(\w+))", value, name)
+        if re.search(r"[$`]|\{.*,.*\}", name):
+            return None
+        name = os.path.expanduser(name)
+        if not name.startswith("/"):
+            if self.cwd is None:
+                return None
+            name = os.path.join(self.cwd, name)
+        return (glob.glob(name) if re.search(r"[*?\[]", name) else None) or [os.path.normpath(name)]
+
+    def replace(self, names, append=False, whole=False):
+        for name in names:
+            found = self.places(name)
+            if found is None:
+                self.unclear = self.unclear or not append
+                continue
+            for p in found:
+                if whole:
+                    self.written.append((p, append))
+                if append or self.is_fresh(p) or self.mine.get(p) and self.mine[p] == signature(p):
+                    continue                                        # nothing is lost
+                try:
+                    s = os.stat(p)
+                except OSError:
+                    continue                                        # a new file
+                if stat.S_ISREG(s.st_mode) and s.st_size and (os.access(p, os.W_OK) or os.access(os.path.dirname(p), os.W_OK)):
+                    self.files.append(p)
+
+    def into(self, folder, sources, exact=False):
+        """cp, mv and the like: the last word is a file or a folder."""
+        found = self.places(folder)
+        if found is None:
+            self.unclear = True
+        elif exact or not os.path.isdir(found[0]):
+            self.replace(found)
+        else:
+            for s in sources:
+                inside = self.places(s)
+                if inside is None:
+                    self.unclear = True
+                for x in inside or []:
+                    target = os.path.join(found[0], os.path.basename(x.rstrip("/")))
+                    if os.path.isdir(target) and os.listdir(target):
+                        self.files.append(target)
+                    self.replace([target])
+
+    def unpack(self, folder):
+        found = self.places(folder) if folder else [self.cwd] if self.cwd else None
+        if found is None:
+            self.unclear = True
+        elif not self.is_fresh(found[0]) and os.path.isdir(found[0]) and os.listdir(found[0]):
+            self.files.append(found[0])
+
+    def simple(self, words):
+        """One simple command without its redirections."""
+        for w in words:                                             # commands inside "$( )"
+            for inner in re.findall(r"\$\((?!\()(.*)\)", w, re.S):
+                self.deeper(inner)
+        while words and (words[0] in self.WRAPPERS or re.match(r"\w+=", words[0])):
+            key, eq, text = words[0].partition("=")
+            if eq:
+                found = self.places(text) if text.startswith(("/", "~", "$")) else [text]
+                self.vars[key] = found[0] if found else None
+            words = words[1:]
+        if not words:
+            return
+        name, args = os.path.basename(words[0]), words[1:]
+        names, flags, values, ends = [], [], {}, False
+        takes = {"cp": "tS", "mv": "tS", "install": "tSmog", "tar": "fCTX", "curl": "oHdFuAebXTmwxK", "wget": "OPoeUt", "sort": "okStT",
+                 "sed": "ef", "perl": "e", "unzip": "dx"}.get(name, "")
+        k = 0
+        while k < len(args):
+            a = args[k]
+            k += 1
+            if ends or a == "-" or not a.startswith("-"):
+                names.append(a)
+            elif a == "--":
+                ends = True
+            elif a.startswith("--"):
+                key, eq, text = a.partition("=")
+                flags.append(key)
+                if not eq and key in ("--output", "--target-directory", "--directory", "--output-document", "--output-dir", "--expression", "--file",
+                                      "--header", "--data", "--suffix", "--url", "--user", "--user-agent") and k < len(args):
+                    text = args[k]
+                    k += 1
+                values[key] = text
+            else:
+                for n, c in enumerate(a[1:], 1):
+                    flags.append(c)
+                    if c in takes:
+                        text = a[n + 1:]
+                        if not text and k < len(args):
+                            text = args[k]
+                            k += 1
+                        values[c] = text
+                        break
+                    if name in ("sed", "perl") and c == "i":
+                        values["i"] = a[n + 1:]
+                        break
+        has = lambda *f: any(x in flags for x in f)
+        if name in ("cd", "pushd", "popd"):
+            found = self.places(names[0]) if names else [HOME] if name == "cd" else None
+            self.cwd = found[0] if found and "-" not in names else None
+        elif name == "eval":
+            self.deeper(" ".join(args))
+        elif name in ("bash", "sh", "zsh", "dash") and has("c"):
+            self.deeper(names[0] if names else "")
+        elif name in ("xargs", "parallel", "find"):
+            if any(os.path.basename(a) in ("cp", "mv", "tee", "sed", "perl", "install", "sh", "bash") for a in args):
+                self.unclear = True
+        elif name in ("cp", "mv", "install"):
+            if has("n", "i", "b", "--no-clobber", "--interactive", "--backup") or name == "install" and has("d", "--directory"):
+                return                                              # with no keyboard, -i means no
+            folder = values.get("t") or values.get("--target-directory")
+            if folder:
+                self.into(folder, names)
+            elif len(names) > 1:
+                self.into(names[-1], names[:-1], has("T", "--no-target-directory"))
+        elif name == "tee":
+            self.replace(names, append=has("a", "--append"), whole=True)
+        elif name in ("sed", "perl") and (has("i", "--in-place")):
+            files = names if has("e", "f", "--expression", "--file") else names[1:]
+            suffix = values.get("i") or values.get("--in-place")
+            self.replace([f + suffix for f in files] if suffix and "*" not in suffix else files)       # with a suffix the old file is kept
+        elif name in ("awk", "gawk") and "inplace" in args:
+            self.unclear = True
+        elif name == "ln" and has("f", "--force") and names:
+            self.into(names[-1], names[:-1], has("n", "T"))
+        elif name == "rsync" and len(names) > 1 and ":" not in names[-1] and not has("n", "--dry-run", "--ignore-existing"):
+            self.unpack(names[-1])
+        elif name == "curl":
+            if "o" in values or "--output" in values:
+                self.replace([values.get("o") or values.get("--output", "-")], whole=True)
+            if has("O", "--remote-name"):
+                self.replace([os.path.basename(u.split("?")[0]) for u in names], whole=True)
+        elif name == "wget" and ("O" in values or "--output-document" in values):
+            self.replace([values.get("O") or values["--output-document"]], whole=True)
+        elif name == "sort" and ("o" in values or "--output" in values):
+            self.replace([values.get("o") or values["--output"]])
+        elif name == "ffmpeg" and has("y"):
+            self.replace([a for b, a in zip([""] + args, args) if b != "-i" and not a.startswith("-") and "." in a])
+        elif name in ("convert", "magick") and len(names) > 1:
+            self.replace(names[-1:])
+        elif name == "patch" and not has("--dry-run", "b", "--backup"):
+            self.unclear = True
+        elif name in ("tar", "bsdtar") and (has("x", "--extract", "--get") or names and re.fullmatch("[a-zA-Z]*x[a-zA-Z]*", names[0]) and not has("x", "c", "t")):
+            if not has("k", "--keep-old-files", "--skip-old-files", "O", "--to-stdout") and not re.fullmatch("[a-zA-Z]*[kO][a-zA-Z]*", (names or [""])[0]):
+                self.unpack(values.get("C") or values.get("--directory"))
+        elif name in ("tar", "bsdtar") and len(names) > 1 and re.fullmatch("[a-zA-Z]*c[a-zA-Z]*f", names[0]) and not has("c", "t"):
+            self.replace([names[1]])
+        elif name in ("tar", "bsdtar") and has("c", "--create") and ("f" in values or "--file" in values):
+            self.replace([values.get("f") or values["--file"]])
+        elif name == "unzip" and has("o"):
+            self.unpack(values.get("d"))
+        elif name in ("7z", "7za", "7zz") and names[:1] and names[0] in ("x", "e") and any(a in ("-y", "-aoa") for a in args):
+            self.unpack(next((a[2:] for a in args if a.startswith("-o")), None))
+        elif re.fullmatch(r"python[\d.]*|node", name):
+            self.script(" ".join(args))
+
+    def deeper(self, command):
+        if self.depth > 4:
+            self.unclear = True
+            return
+        inner = Overwrites(command, self.cwd, self.fresh, self.mine, self.depth + 1)
+        self.files += inner.files
+        self.written += inner.written
+        self.unclear = self.unclear or inner.unclear
+
+    def script(self, text):
+        for m in re.finditer(r"""\bopen\(\s*(?:(['"])(?P<path>[^'"]*)\1|[^,)]*)\s*,\s*(?:mode\s*=\s*)?['"]w""", text):
+            if m["path"] is None:
+                self.unclear = True
+            else:
+                self.replace([m["path"]], whole=True)
+        if re.search(r"\.write_(text|bytes)\(|\bshutil\.(move|copy\w*)\(|\bos\.(replace|rename)\(|\b(writeFile|rename|copyFile)(Sync)?\(", text):
+            self.unclear = True
+
+
+def signature(path):
+    try:
+        s = os.stat(path)
+        return s.st_ino, s.st_size, s.st_mtime_ns
+    except OSError:
+        return None
+
+
+USER_DIRS = {}
+
+
+def user_dir(name):
+    if name not in USER_DIRS:
+        try:
+            USER_DIRS[name] = subprocess.run(["xdg-user-dir", name], capture_output=True, text=True, timeout=3).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            USER_DIRS[name] = ""
+    return USER_DIRS[name]
 
 
 def clean_output(text):
@@ -1685,6 +1946,7 @@ class Server:
         self.current, self.cancelled, self.writing = None, set(), threading.Lock()
         self.groups = []            # process groups of commands, for background jobs that outlive their command
         sweep()                     # stand-ins left by a crash
+        self.mine = {}              # files that Claude wrote itself, with their state right after that
 
     # -- one session for everything --
     def interrupted(self):
@@ -1820,28 +2082,44 @@ class Server:
             if not os.path.isdir(folder):
                 raise Refused("That folder does not exist.")
         check_command(command, folder or "", s)
+        look = None
+        if s["terminal"] == "full" and s["confirm"] != "never":
+            base = folder or next(iter(writable_roots(s)), "/tmp")
+            look = Overwrites(command, base, ("/tmp/", "/run/", "/dev/", "/proc/") if box else ("/dev/", "/proc/"), self.mine)
         if s["terminal"] == "full":
             pattern = {"delete": DELETES, "changes": DELETES + "|" + CHANGES, "never": None}[s["confirm"]]
             if box and startup_files:
                 self.confirm("Allow this command to change startup files or installed programs?", command,
                              "Why: " + (reason.strip() or "Claude gave no reason.") + "\nWhat it puts there can run later, outside the sandbox."
-                             + ("\nIt can also DELETE or overwrite data." if re.search(DELETES, command, re.I) else ""), "startup")
+                             + ("\nIt can also DELETE or overwrite data." if re.search(DELETES, command, re.I) or look and (look.files or look.unclear)
+                                else ""), "startup")
                 self.need("terminal", "full")
-            elif pattern and re.search(pattern, command, re.I):
-                deletes = re.search(DELETES, command, re.I)
+            elif look and (look.files or look.unclear or re.search(pattern, command, re.I)):
+                deletes = look.files or look.unclear or re.search(DELETES, command, re.I)
+                replaced = [p.replace(HOME, "~", 1) if p.startswith(HOME + "/") else p for p in dict.fromkeys(look.files)]
                 self.confirm("Allow this command? It " + ("can delete or overwrite data." if deletes else "can change something."),
-                             command, "Why: " + (reason.strip() or "Claude gave no reason."), "delete" if deletes else None)
+                             command, "Why: " + (reason.strip() or "Claude gave no reason.")
+                             + ("\nReplaces or changes: " + ", ".join(replaced[:5]) + (f" and {len(replaced) - 5} more" if len(replaced) > 5 else "")
+                                if replaced else ""), "delete" if deletes else None)
                 self.need("terminal", "full")
         if box and not which("bwrap"):
             raise Refused("These settings need the program bubblewrap (bwrap), which is not installed. Nothing was run.")
         log("run", command=command, folder=folder, sandbox=box, startup_files=bool(box and startup_files))
-        if box:
-            return self.run_in_box(s, command, folder, seconds, startup_files)
-        with tempfile.TemporaryFile() as out:
-            p = subprocess.Popen(["/bin/bash", "-c", command], cwd=folder, stdin=subprocess.DEVNULL, stdout=out,
-                                 stderr=subprocess.STDOUT, start_new_session=True)
-            self.groups = [g for g in self.groups if group_alive(g)] + [p.pid]
-            return self.wait_for(p, out, seconds)
+        before = {p: signature(p) for p, _ in look.written} if look else {}
+        try:
+            if box:
+                return self.run_in_box(s, command, folder, seconds, startup_files)
+            with tempfile.TemporaryFile() as out:
+                p = subprocess.Popen(["/bin/bash", "-c", command], cwd=folder, stdin=subprocess.DEVNULL, stdout=out,
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+                self.groups = [g for g in self.groups if group_alive(g)] + [p.pid]
+                return self.wait_for(p, out, seconds)
+        finally:                            # files with only Claude's own text: replacing them again loses nothing of the user's
+            moved = re.search(r"\b(cp|mv|install|ln|rsync|tar|unzip|git)\b", command)      # then the content may be the user's
+            for path, append in look.written if look else []:
+                now, mine = signature(path), self.mine.get(path) == before[path]
+                if now and now != before[path] and not moved and (mine or before[path] is None or not append):
+                    self.mine[path] = now
 
     def run_in_box(self, s, command, folder, seconds, startup_files):
         guard = Guard(writable_roots(s), never_places(s), startup_files)

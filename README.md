@@ -4,16 +4,13 @@
 
 You write in the Claude app what you want, in your own words. Claude can then do it on your PC: look, click, type and run commands. Before it starts, a window asks you. No answer means no.
 
-## What's new in 0.9.1 (26 December 2026)
+## What's new
 
-**A security update. Please install it if you use "Messages off" with "All files", or chose your whole home folder.**
+**0.9.2:** "Deleting data" now also asks before a command overwrites a file that is already there, and the red window names the file.
 
-- **Closed a gap:** a sandboxed command can no longer leave something behind that runs later by itself, or replace Penguin Hands or the Claude app's settings.
-- **New purple window:** if a task really has to change startup files or installed programs, Claude asks you, and your yes counts for that one command.
-- **Less to see:** the sandbox no longer gets the Claude app's variables, which can hold keys.
-- **Everyday work stays the same.** Your settings are kept.
+**0.9.1, a security update:** a sandboxed command can no longer leave something behind that runs later by itself. **Please update if you have 0.9.0** and use "Messages off" with "All files", or chose your whole home folder.
 
-To update, repeat the [installation](docs/EASY-GUIDE.md#install-it). All details: [changelog](CHANGELOG.md).
+To update, repeat the [installation](docs/EASY-GUIDE.md#install-it). Your settings are kept. All details: [changelog](CHANGELOG.md).
 
 ## Why I made this
 
