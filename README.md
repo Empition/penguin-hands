@@ -73,6 +73,7 @@ What it cannot do: undo things that are already done. [More in the easy guide](d
 |---|---|---|
 | ![Session window](docs/window-session.png) | ![Red window](docs/window-delete.png) | ![Orange window](docs/window-admin.png) |
 
+- **A purple window** ([picture](docs/window-startup.png)) asks before a sandboxed command may change startup files or installed programs. Your yes counts once.
 - **No answer in 30 seconds means no.**
 - **An orange edge** on the screen shows that Claude has access.
 - **Stop at any time:** press your [emergency button](#set-your-emergency-button), or start menu > **Penguin Hands STOP**.
@@ -93,7 +94,7 @@ Don't trust it, check it. The whole program is **one readable Python file**, [`p
 
 **In one paragraph:** a local MCP server over stdio, started by the Claude desktop app. The terminal runs bash, inside bubblewrap when the settings are restricted. Input goes through KDE's `org.freedesktop.portal.RemoteDesktop`, screenshots through Spectacle, administrator commands through polkit with your password every time. Every tool call needs a session the user has approved.
 
-**Please note before you choose "Full" with "All files":** that mode is **not a sandbox**. Its limits read the text of a command and can be tricked. Read only, chosen folders and "messages off" are enforced by the kernel.
+**Please note before you choose "Full" with "All files":** that mode is **not a sandbox**. Its limits read the text of a command and can be tricked. Read only, chosen folders and "messages off" are enforced by the kernel. (Versions before 0.9.1 had a [gap](CHANGELOG.md) there. Please update.)
 
 It was written with Claude and has **not** had an independent security review. If you can do one, please do.
 

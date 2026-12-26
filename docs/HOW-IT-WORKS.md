@@ -51,6 +51,7 @@ The Claude app starts `penguinhands serve` as a local tool and talks to it over 
 | `call_user` | notification and sound |
 | `make_settings_window`, `cmd_settings`, `finish_settings` | the settings window |
 | `check_command`, `sandbox_command` | text rules and sandbox |
+| `Guard`, `sweep` | keep startup files closed while a sandboxed command runs, and tidy up afterwards |
 | `ROOT_RUNNER` | runs as root after your password, stops the command when access ends |
 | `clean_output`, `read_output`, `end_group` | output and stopping processes |
 | `Server` | the session, the tools and the messages from the app |

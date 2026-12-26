@@ -21,6 +21,7 @@ The whole program is `penguinhands.py`. Good places to start:
 | What makes the red window appear? | `DELETES`, `Server.run` |
 | What is always blocked? | `check_command`, `SECRET_TEXT`, `OWN_TEXT`, `NEVER` |
 | What does the sandbox hide? | `sandbox_command` |
+| How are startup files protected? | `Guard`, `STARTUP_FILES`, `STARTUP_DIRS` |
 | What runs as root? | `Server.admin`, `ROOT_RUNNER` |
 
 ## 2. No network code
@@ -49,6 +50,7 @@ for t in box run win fuzz realask; do python3 tests/$t.py penguinhands.py; done
 
 | File | What it tests |
 |---|---|
+| `startup.py` | attacks on startup files from inside the sandbox, and everyday work that must keep working. Run it as a normal user, not as root |
 | `box.py` | the restricted modes with the real sandbox and planted "secret" files |
 | `run.py` | the server: refusals, time limits, output, emergency stop, closing |
 | `win.py` | the windows, the settings, installing and removing |

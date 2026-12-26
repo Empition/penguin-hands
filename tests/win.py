@@ -43,7 +43,7 @@ QtTest.QTest.qWait(1500); ok("window counts down","= No" in w.left.text() and "i
 w=m.make_window("session",{"minutes":30,"purpose":"x","rows":[["terminal","T"],["screen","S"]]},ans.update); w.show(); QtTest.QTest.qWait(900); w.ticks["screen"].setChecked(False); w.allow.click(); ok("unticked part is left out",ans=={"allow":True,"parts":["terminal"]},ans)
 ans={"allow":False}
 a=m.make_window("session",{"minutes":30,"purpose":"x","rows":[["terminal","T"]]},ans.update); a.show()
-for st in ("delete","admin"):
+for st in ("delete","admin","startup"):
     ans={"allow":False}; w=m.make_window("confirm",{"heading":"H","detail":"rm -r /tmp/example","note":"n","style":st},ans.update); w.show(); QtTest.QTest.qWait(1000)
     ok(st+" window looks different",w.windowTitle()!=a.windowTitle() and w.allow.text()!=a.allow.text() and w.banner.isVisible())
     ok(st+": yes is locked for 2 s",not w.allow.isEnabled()); w.allow.click(); ok(st+": early click does nothing",ans["allow"] is False and w.isVisible())
