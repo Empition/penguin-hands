@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.4 (beta)
+
+**The mouse pointer turns orange while Claude uses it.**
+
+- There is one pointer again, not two. It turns orange, glides to its target and stays where Claude left it. When you move the mouse, it is normal again.
+- It no longer jumps back after a click. Menus and hints that need the mouse stay open, so the option `stay` is gone.
+- How: KDE's own effect "Hide Cursor" hides the normal pointer and the orange arrow takes its place. The effect is on only while the pointer is orange. Your KDE settings are not changed, and if you use this effect yourself, it stays on.
+- Limits: during the click itself, the normal pointer can be seen for a moment. If you click without moving the mouse, the normal pointer appears on top of the orange one until you move it. The program in front gets one key press without a meaning; a "press any key" screen could react to it. Before Plasma 6.2, the normal pointer stays visible on top of the orange arrow.
+
+SHA-256 of `penguinhands.py` 0.9.4:
+`03bb432c6ec72dbfbc870b6431f893e30ebfe5cb6c59ee3d1d3c429157f11f60`
+
 ## 0.9.3 (beta)
 
 **Claude has its own orange mouse arrow, and only the screen it is working on has the orange edge.**

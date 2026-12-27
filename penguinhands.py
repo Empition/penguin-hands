@@ -18,15 +18,16 @@ How it works:
   * In that sandbox, startup files and program folders are read-only. Changing them asks you in a purple window.
   * "Full" with all files is NOT a sandbox: the limits read the text of a command and can be tricked.
   * Administrator commands need your password every time, typed in the system's own window.
-  * The screen Claude is working on has an orange edge, the others have none. Claude's mouse is an orange arrow of its own.
-  * KDE has only one real pointer. Claude borrows it for the moment of a click and puts it back where you had it.
+  * The screen Claude is working on has an orange edge, the others have none.
+  * There is one mouse and one keyboard, and you share them. While Claude uses the mouse, the pointer is orange.
+    It stays where Claude left it, and it is yours and normal again as soon as you move the mouse.
   * The emergency stop also ends background jobs that Claude started. Desktop programs started with "setsid -f" stay open.
   * It opens no network ports and sends nothing anywhere by itself. What Claude sees goes to the Claude app.
 """
 import base64, contextlib, fcntl, glob, io, json, os, queue, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 from shutil import which
 
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                      "penguinhands")
@@ -54,6 +55,7 @@ KEYS.update({c: 2 + i for i, c in enumerate("1234567890-=")})
 KEYS.update({c: 16 + i for i, c in enumerate("qwertyuiop[]")})
 KEYS.update({c: 30 + i for i, c in enumerate("asdfghjkl;'`")})
 KEYS.update({c: 43 + i for i, c in enumerate("\\zxcvbnm,./")})
+NO_KEY = 85               # a key code that no keyboard layout uses: programs see nothing in it, see Portal.turn_orange
 BLOCKED_TEXT = re.compile(r"\b(sudo|su|pkexec|doas|passwd|run0|kdesu)\b", re.I)
 
 
@@ -243,7 +245,6 @@ class Overlay:
     TINT, TINT_BUSY = 0.025, 0.05
     HOLD = 2.5                # seconds that the edge stays bright after an action
     ARROW, TIP = 36, 4        # size of the arrow's picture, and where its tip is in it
-    STAY = 4                  # seconds that the arrow stays after an action
     GLIDE = 0.22              # seconds that the arrow needs to reach the next place
 
     def __init__(self, names):
@@ -279,7 +280,7 @@ class Overlay:
             raise Refused("Could not find every screen for the orange sign.")
         self.here = None                                  # the screen with the edge
         self.edge = self.arrow = None                     # layers that exist now
-        self.busy, self.busy_until, self.arrow_until = False, 0, 0
+        self.busy, self.busy_until = False, 0
         self.spot = self.path = None
         self.go(names[0])
         end = time.monotonic() + 5
@@ -454,11 +455,10 @@ class Overlay:
         self.send(surf, 6)
 
     def go(self, name):
-        """The edge (and the arrow) leave the old screen and belong to this one."""
+        """The edge leaves the old screen and belongs to this one."""
         if name == self.here:
             return
         self.remove(self.edge)
-        self.hide_arrow()
         self.here, s = name, self.screens[name]
 
         def on_size(w, h):
@@ -484,9 +484,11 @@ class Overlay:
         self.spot = (x, y)
         self.send(self.arrow["layer"], 3, "iiii", round(y) - self.TIP, 0, 0, round(x) - self.TIP)
 
-    def point(self, x, y):
+    def point(self, name, x, y):
         """Show the arrow here. If it is already on this screen, it glides over."""
-        s = self.screens[self.here]
+        s = self.screens[name]
+        if self.arrow and self.arrow["screen"] is not s:
+            self.hide_arrow()
         n = self.ARROW * s["scale"]
         s["arrow"] = s["arrow"] or self.buffer(self.arrow_picture(s["scale"]), n, n)
         if not self.arrow:
@@ -498,18 +500,14 @@ class Overlay:
             self.path = (self.spot, (x, y), time.monotonic())
 
     def event(self, kind, name, x=None, y=None):
-        """kind is look, move, click or type."""
+        """kind is look, move, click or type. The arrow stays until the user moves the mouse, see Watch."""
         if name not in self.screens:
             return
-        now = time.monotonic()
-        self.busy_until = now + self.HOLD
+        self.busy_until = time.monotonic() + self.HOLD
         self.go(name)
         self.show_edge(True)
         if kind in ("move", "click"):
-            self.point(x, y)
-            self.arrow_until = now + self.STAY
-        elif kind == "type" and self.arrow:
-            self.arrow_until = now + self.STAY
+            self.point(name, x, y)
 
     def tick(self):
         now = time.monotonic()
@@ -523,9 +521,6 @@ class Overlay:
                 self.path = None
         if self.busy and now > self.busy_until:
             self.show_edge(False)
-        if self.arrow and now > self.arrow_until:
-            self.hide_arrow()
-
 
 def cmd_sign(args):
     """Runs beside the server; it disappears as soon as the server closes its input."""
@@ -536,19 +531,70 @@ def cmd_sign(args):
         print(json.dumps({"error": str(e)}), flush=True)
         sys.exit(1)
     print(json.dumps({"ready": True}), flush=True)
+    watch = Watch()
     fd, pending = sys.stdin.fileno(), b""
-    while True:
-        ready = select.select([fd, overlay.sock], [], [], 0.008 if overlay.path else 0.1)[0]
-        if fd in ready:
-            data = os.read(fd, 65536)
-            if not data:
-                return
-            *lines, pending = (pending + data).split(b"\n")
-            for line in lines:
-                overlay.event(**json.loads(line))
-        if overlay.sock in ready:
-            overlay.pump(0)
-        overlay.tick()
+    try:
+        while True:
+            ready = select.select([fd, overlay.sock], [], [], 0.008 if overlay.path else 0.03 if watch.script else 0.1)[0]
+            if fd in ready:
+                data = os.read(fd, 65536)
+                if not data:
+                    return
+                *lines, pending = (pending + data).split(b"\n")
+                for line in lines:
+                    event = json.loads(line)
+                    if event["kind"] == "rest":              # Claude has let go of the mouse, x and y are on the whole desktop
+                        watch.begin(event["x"], event["y"])
+                    elif event["kind"] == "free":            # Claude did not get the mouse
+                        watch.end()
+                        overlay.hide_arrow()
+                    else:
+                        if event["kind"] == "move":
+                            watch.end(keep=True)
+                        overlay.event(**event)
+            if overlay.sock in ready:
+                overlay.pump(0)
+            if watch.moved():                                # the user has taken the mouse
+                watch.end()
+                overlay.hide_arrow()
+            overlay.tick()
+    finally:
+        watch.end()
+
+
+class Watch:
+    """Notices that the user moves the mouse after Claude has used it. KWin says so once; nothing is recorded or passed on."""
+    def __init__(self):
+        self.script, self.number, self.seen, self.bus, self.ctx = None, 0, 0, None, None
+
+    def begin(self, x, y):
+        self.end(keep=True)
+        try:
+            if not self.bus:
+                from gi.repository import Gio, GLib
+                self.bus, self.ctx = Gio.bus_get_sync(Gio.BusType.SESSION, None), GLib.MainContext.default()
+                self.bus.register_object("/penguinhands", Gio.DBusNodeInfo.new_for_xml(POINTER_XML).interfaces[0], self.on_call, None, None)
+            self.script = KWinScript(f"penguinhands-watch-{os.getpid()}", WATCH_SCRIPT % (x, y, self.bus.get_unique_name(), self.number))
+        except Exception as e:                               # the arrow then stays until Claude's next action or the end of the session
+            log("cannot see when the user moves the mouse", reason=f"{type(e).__name__}: {e}")
+
+    def on_call(self, bus, sender, path, iface, method, args, call):
+        if args.unpack()[0] == str(self.number):             # an answer about an earlier action does not count
+            self.seen = self.number
+        call.return_value(None)
+
+    def moved(self):
+        while self.script and self.ctx.iteration(False):
+            pass
+        return self.script and self.seen == self.number
+
+    def end(self, keep=False):
+        """keep: Claude goes on, so the normal pointer stays hidden."""
+        if self.script:
+            self.script.close()
+        self.script, self.number = None, self.number + 1
+        if not keep:
+            hide_effect(False)
 
 
 class Sign:
@@ -601,13 +647,46 @@ POINTER_XML = """<node><interface name="org.penguinhands.Pointer"><method name="
 POINTER_SCRIPT = """callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", "At", workspace.cursorPos.x + " " + workspace.cursorPos.y);"""
 
 
-def focus_follows_mouse():
-    """With this KDE setting, giving the pointer back would also take the keyboard away from Claude's window."""
+# Tells the sign once when the pointer is no longer where Claude left it.
+WATCH_SCRIPT = """
+function look() {
+    const at = workspace.cursorPos;
+    if (Math.abs(at.x - (%s)) > 2 || Math.abs(at.y - (%s)) > 2) {
+        workspace.cursorPosChanged.disconnect(look);
+        callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", "At", "%d");
+    }
+}
+workspace.cursorPosChanged.connect(look);
+look();
+"""
+
+
+def hide_effect(on):
+    """KDE's own effect "Hide Cursor" (Plasma 6.2 or newer) hides the normal pointer until the mouse moves. It is switched on only
+    while the pointer is orange, and nothing is written to KDE's settings. Returns whether the normal pointer can be hidden.
+    A file remembers that Penguin Hands switched it on, so that a user's own choice of this effect is never switched off."""
+    from gi.repository import Gio, GLib
+    mark = os.path.join(STATE, "pointer-hidden")
+
+    def call(method):
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        return (bus.call_sync("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", method, GLib.Variant("(s)", ("hidecursor",)),
+                              None, 0, 2000, None).unpack() or (None,))[0]
     try:
-        with open(os.path.join(os.path.expanduser("~"), ".config/kwinrc")) as f:
-            found = re.search(r"^FocusPolicy=(\w+)", f.read(), re.M)
-        return bool(found) and found[1] != "ClickToFocus"
-    except OSError:
+        if not on:
+            if os.path.exists(mark):
+                call("unloadEffect")
+                os.remove(mark)
+            return False
+        if not call("isEffectLoaded"):
+            ensure_state()
+            open(mark, "w").close()
+            if not call("loadEffect"):
+                os.remove(mark)
+                return False
+        return True
+    except Exception as e:
+        log("the normal pointer cannot be hidden", reason=f"{type(e).__name__}: {e}")
         return False
 
 
@@ -761,7 +840,7 @@ class Portal:
             raise Refused(f"Unknown screen {number}. Available: 1 to {len(self.screens)}.")
         return self.screens[number - 1]
 
-    # -- the pointer: KDE has only one, so Claude borrows it and gives it back --
+    # -- the pointer: there is only one. It is orange while Claude uses it, and normal again when the user moves the mouse --
     def user_pointer(self):
         """Where the pointer is now, as a place on the whole desktop, or None if KWin does not say."""
         if self.at is None:                              # did not work before
@@ -784,7 +863,7 @@ class Portal:
                 script.close()
             return self.at[0]
         except Exception as e:
-            log("the pointer cannot be given back", reason=f"{type(e).__name__}: {e}")
+            log("KWin does not say where the pointer is", reason=f"{type(e).__name__}: {e}")
             self.at = None
 
     def on_pointer(self, bus, sender, path, iface, method, args, call):
@@ -825,14 +904,22 @@ class Portal:
             self.motion(screen, x, y)
             now = self.user_pointer()
             if not now or max(abs(now[0] - screen["x"] - x), abs(now[1] - screen["y"] - y)) <= 4:
-                return
+                return now or (screen["x"] + x, screen["y"] + y)
             time.sleep(0.05)
         raise Refused("Nothing was clicked: the mouse pointer did not get there. Another program, such as a full-screen game, "
                       "is holding it, or the user is moving it. Tell the user, and do not try again before they say so.")
 
+    def turn_orange(self):
+        """KDE draws its pointer above everything, so it is hidden, and the orange arrow is seen in its place. KDE hides it after a key
+        press; the key used here has no letter and no function."""
+        if hide_effect(True):
+            self.guard()
+            for state in (1, 0):
+                self.key(NO_KEY, state)
+
     @contextlib.contextmanager
-    def borrow(self, screen, x, y, stay=False):
-        """Claude's arrow goes there first. Then the real pointer jumps there for the action and back again."""
+    def take(self, screen, x, y):
+        """The pointer turns orange where it is, goes to the target, and stays there."""
         if not screen["shot"]:
             raise Refused("Take a screenshot of this screen first, then use its coordinates.")
         w, h = screen["shot"]
@@ -840,22 +927,25 @@ class Portal:
             raise Refused(f"Those coordinates are outside the last screenshot ({w}x{h}).")
         self.guard()
         x, y = x * screen["w"] / w, y * screen["h"] / h
-        self.where = (screen["name"], x, y)
-        self.tell("move")
-        time.sleep(Overlay.GLIDE + 0.03)
-        before = None if stay or focus_follows_mouse() else self.resting_pointer()
+        before = self.resting_pointer()
         self.guard()
+        start = self.on_screen(before)
+        rest = None
         try:
-            self.arrive(screen, x, y)
+            if start is screen:                          # on the same screen it glides from the place where it is now
+                self.where = (start["name"], before[0] - start["x"], before[1] - start["y"])
+                self.tell("move")
+                self.turn_orange()
+            self.where = (screen["name"], x, y)
+            self.tell("move")
+            time.sleep(Overlay.GLIDE + 0.03)
+            rest = self.arrive(screen, x, y)
             yield lambda: self.motion(screen, x, y)
+            time.sleep(0.03)
+            self.turn_orange()
         finally:
-            home = self.on_screen(before)
-            if home and self.session:
-                time.sleep(0.03)
-                try:
-                    self.motion(home, before[0] - home["x"], before[1] - home["y"])
-                except Refused:
-                    pass
+            if self.sign:
+                self.sign.tell(*(("rest", None, *rest) if rest else ("free", None)))
 
     def tell(self, kind):
         if self.sign and self.where:
@@ -2088,10 +2178,9 @@ TOOLS = [
          {"command": {"type": "string", "maxLength": 4000}, "reason": {"type": "string", "maxLength": 300}, "seconds": SECONDS},
          ["command", "reason"]),
     tool("screenshot", "Take a picture of one screen. Use its pixel coordinates in the other tools.", {"screen": SCREEN}, ["screen"]),
-    tool("click", "Click at a point in the last screenshot of a screen." + WARN,
+    tool("click", "Click at a point in the last screenshot of a screen. The user has the same single mouse and keyboard: if they are using them, ask them in the chat to wait a moment." + WARN,
          {"screen": SCREEN, **XY, "button": {"type": "string", "enum": list(BUTTONS)}, "double": {"type": "boolean"},
-          "stay": {"type": "boolean", "description": "true: the user's own mouse pointer stays there after the click instead of going back. "
-                   "Only for menus that close when the mouse leaves them"}, **LOOK}, ["screen", "x", "y"]),
+          **LOOK}, ["screen", "x", "y"]),
     tool("type_text", "Click a text field, then insert one line of text there with Ctrl+V. Does not work in terminal windows." + WARN,
          {"screen": SCREEN, **XY, "text": {"type": "string", "maxLength": MAX_TEXT}, **LOOK}, ["screen", "x", "y", "text"]),
     tool("press_key", "Press a key or shortcut such as enter, ctrl+s or alt+f4. Give screen, x and y to click the right window "
@@ -2354,13 +2443,13 @@ class Server:
                 raise Refused("Unknown mouse button.")
             s = p.screen(a["screen"])
             log(name, screen=s["name"], x=a["x"], y=a["y"], button=btn, double=double)
-            with p.borrow(s, a["x"], a["y"], a.get("stay", False)):
+            with p.take(s, a["x"], a["y"]):
                 p.button(btn, 2 if double else 1)
         elif name == "type_text":
             check_text(a["text"])
             s = p.screen(a["screen"])
             log(name, screen=s["name"], x=a["x"], y=a["y"], characters=len(a["text"]))
-            with p.borrow(s, a["x"], a["y"]):
+            with p.take(s, a["x"], a["y"]):
                 p.button("left")
             time.sleep(0.2)
             p.paste(a["text"])
@@ -2371,7 +2460,7 @@ class Server:
                 raise Refused("Give screen, x and y together, or none of them.")
             log(name, key=a["key"], **{k: a[k] for k in sorted(where)})
             if where:
-                with p.borrow(p.screen(a["screen"]), a["x"], a["y"]):
+                with p.take(p.screen(a["screen"]), a["x"], a["y"]):
                     p.button("left")
                 time.sleep(0.2)
             p.tell("type")
@@ -2381,7 +2470,7 @@ class Server:
                 raise Refused("Steps must be a whole number from -20 to 20.")
             s = p.screen(a["screen"])
             log(name, screen=s["name"], x=a["x"], y=a["y"], steps=a["steps"])
-            with p.borrow(s, a["x"], a["y"]) as again:
+            with p.take(s, a["x"], a["y"]) as again:
                 p.scroll(a["steps"], again)
         p.last_input = time.monotonic()
         if not a.get("look"):

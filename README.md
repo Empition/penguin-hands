@@ -6,7 +6,9 @@ You write in the Claude app what you want, in your own words. Claude can then do
 
 ## What's new
 
-**0.9.3:** Claude has its own orange mouse arrow, and your mouse comes back to its place after every click. The orange edge now shows only on the screen Claude is working on. To update, install again; your settings are kept.
+**0.9.4:** your mouse pointer turns orange while Claude uses it. It stays where Claude left it, and it is normal again as soon as you move the mouse. To update, install again; your settings are kept.
+
+**0.9.3:** the orange edge shows only on the screen Claude is working on.
 
 **0.9.2:** "Deleting data" now also asks before a command overwrites a file that is already there, and the red window names the file. It also fixes a stutter of the whole screen while a KDE program started by Claude was open.
 
@@ -86,9 +88,9 @@ What it cannot do: undo things that are already done. [More in the easy guide](d
 - **A purple window** ([picture](docs/window-startup.png)) asks before a sandboxed command may change startup files or installed programs. Your yes counts once.
 - **No answer in 30 seconds means no.**
 - **An orange edge** shows which screen Claude is working on. Your other screens stay as they are.
-- **An orange mouse arrow** is Claude's mouse. Yours stays yours: for a click, Claude borrows the real pointer for about a tenth of a second and puts it back where you had it.
+- **An orange mouse pointer** means: Claude is using the mouse. Your PC has one mouse and one keyboard, and you share them. Move the mouse, and the pointer is normal and yours again.
 
-![Claude's orange arrow and edge on screen 1, your own mouse on screen 2](docs/two-mice.png)
+![Two screens: Claude works on the left one, with an orange edge and an orange pointer](docs/orange-pointer.png)
 
 - **Stop at any time:** press your [emergency button](#set-your-emergency-button), or start menu > **Penguin Hands STOP**.
 

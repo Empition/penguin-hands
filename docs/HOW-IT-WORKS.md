@@ -42,8 +42,10 @@ The Claude app starts `penguinhands serve` as a local tool and talks to it over 
 | `session_minutes`, `require_enabled`, `switch` | the on/off switch |
 | `log` | the log, readable only by you, renamed to `.old` at 2 MB |
 | `read_outputs`, `crop_box`, `capture`, `encode_picture` | monitors and screenshots |
-| `Overlay`, `cmd_sign`, `Sign` | the orange edge on the screen in use, and Claude's arrow. Other screens get no layer at all |
-| `Portal.borrow`, `user_pointer` | the borrowed pointer: KDE has one real pointer, so a small KWin script reports its place, it jumps to the target for the click and goes back. It waits up to 1.5 s for a moment in which you do not move the mouse. Not given back with "focus follows mouse", or when Claude asks for `stay` (menus that close without the mouse) |
+| `Overlay`, `cmd_sign`, `Sign` | the orange edge on the screen in use, and the orange arrow. Other screens get no layer at all |
+| `Portal.take`, `user_pointer` | one real pointer, shared with the user. A small KWin script reports its place. Claude waits up to 1.5 s for a moment in which you do not move the mouse, then the pointer goes to the target and stays there |
+| `Portal.turn_orange`, `hide_effect` | KDE draws its pointer above everything, so it has to be hidden for the orange arrow to be seen. This uses KDE's own effect "Hide Cursor" (Plasma 6.2 or newer), loaded only while the pointer is orange; KDE's settings are not changed. The effect hides the pointer after a key press, so key code 85 is sent, which no keyboard layout uses. KDE itself shows the normal pointer again when the mouse moves. Without the effect, the normal pointer is seen on top of the orange arrow |
+| `Watch` | a small KWin script that tells the sign once that you have moved the mouse. The orange arrow then disappears and the effect is unloaded. Movements are not recorded |
 | `Portal` | KDE's permission, mouse, keyboard, clipboard |
 | `check_text`, `parse_combo` | what may be typed and pressed |
 | `CHOICES`, `DEFAULTS`, `PROFILES`, `clean_settings` | the settings; anything damaged falls back to the safest value |

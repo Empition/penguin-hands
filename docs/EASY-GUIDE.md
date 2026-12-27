@@ -70,7 +70,7 @@ You can change this at any time: start menu > **Penguin Hands**.
 2. Write what you want, for example: *Please check how much free space my PC has.*
 3. A window asks if Claude may start. Click **Allow**.
 4. The edge of one screen turns orange. That means: Claude has access now, and this is the screen it is working on. When it changes to another screen, the edge goes with it.
-   An orange mouse arrow is Claude's mouse. You can go on using yours. If yours jumps for a blink during a click, that is normal.
+   When Claude uses the mouse, the pointer turns orange. Move the mouse, and it is normal and yours again. You share one mouse and one keyboard, so it is best not to click or type while Claude is clicking or typing.
 5. When Claude has finished, the orange edge disappears.
 
 ## Your emergency button

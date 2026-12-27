@@ -30,6 +30,7 @@ class P(m.Portal):
         s.screens=[{**o,"node":i,"shot":None} for i,o in enumerate(m.read_outputs())]
         s.sign=types.SimpleNamespace(alive=lambda:True,tell=lambda *a:rec("sign",*a),close=lambda:None)
 m.Portal=P
+m.hide_effect=lambda on:(rec("effect",on),not os.path.exists(T+"/noeffect"))[1]      # KDE's effect that hides the normal pointer
 def ask(kind,data,stopped,timeout=120):
     rec("ask",kind,data.get("detail"))
     import time
