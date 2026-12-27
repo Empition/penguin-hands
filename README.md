@@ -152,6 +152,7 @@ The program is installed as `~/.local/bin/penguinhands`.
 
 - KDE Plasma on Wayland only. No GNOME, no X11.
 - The screen tool cannot type into terminal windows.
+- Some games, for example Cyberpunk 2077, read only the movement of a real mouse. Claude cannot use the mouse there.
 - A full-screen program may cover the question window. You still get a sound and a notification, and no answer means no.
 - An image in the clipboard is lost when Claude types text. Text is put back.
 - Scrolling on Plasma 6.9 is prepared from KDE's source code, but not tested.

@@ -10,7 +10,7 @@
 - **Installation:** the guide checks the file's checksum before it installs. This finds a damaged or wrong download. It does not help if someone takes over the GitHub account.
 - **New page:** [when to say no](docs/WHEN-TO-SAY-NO.md).
 
-LIVE_TEST
+Tested on one PC (Nobara 44, KDE Plasma 6.8.4, kernel 7.3.8, two monitors) in Red Dead Redemption 2 with Proton, full screen: no edge over the game, KDE's screenshots with the pointer show the user's normal pointer in the main menu and in the pause menu, the game reacts to the mouse, the orange pointer goes away when the user moves the mouse, and nothing is clicked while the game holds the mouse. In Cyberpunk 2077, there was no edge either and the user could move and select normally with a session open, but that game does not follow Claude's mouse: it reads only the movement of a real mouse. Other games were not tested. The sandbox was tested with a real D-Bus on an abstract socket, and on this PC against KDE's own X11 socket.
 
 SHA-256 of `penguinhands.py` 0.9.5:
 `5cae474cdcc9e7819f81990101db310af1b8b2d68223ff784db65590a60b0ad2`
