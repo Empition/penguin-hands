@@ -63,7 +63,7 @@ You need all three:
 
 ```bash
 curl -fL -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
-echo "aa729622c8217752102d95922fd0de51c0e79a54e91e9b5e6bd7ab835423654a  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
+echo "5cae474cdcc9e7819f81990101db310af1b8b2d68223ff784db65590a60b0ad2  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
 ```
 
 The second line first checks that you got exactly the file that was tested. If it does not match, nothing is installed: reload this page, because there may be a new version, and copy both lines again.

@@ -724,8 +724,8 @@ function covers(w) {
     if (!w || w.deleted || w.minimized || !w.normalWindow || !w.output) return false;
     if (w.desktops.length && !w.desktops.includes(workspace.currentDesktop)) return false;
     if (w.fullScreen) return true;
-    const a = w.frameGeometry, b = w.output.geometry;      // a borderless window over the whole screen, as many games use
-    return w.noBorder && a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height;
+    const a = w.frameGeometry, b = w.output.geometry;      // or it covers the whole screen without saying so, as some games do
+    return w.maximizeMode !== 3 && a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height;
 }
 function tell() {
     const names = [...new Set(workspace.windowList().filter(covers).map(w => w.output.name))].sort().join(" ");

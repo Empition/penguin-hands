@@ -13,7 +13,7 @@
 LIVE_TEST
 
 SHA-256 of `penguinhands.py` 0.9.5:
-`aa729622c8217752102d95922fd0de51c0e79a54e91e9b5e6bd7ab835423654a`
+`5cae474cdcc9e7819f81990101db310af1b8b2d68223ff784db65590a60b0ad2`
 
 ## 0.9.4 (beta)
 

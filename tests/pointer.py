@@ -48,13 +48,14 @@ o.busy_until=time.monotonic()-1; o.tick(); ok("calm after a moment",where(o)=="B
 print("which screens are full, KWin's side"); import subprocess,json
 js="""const sig=()=>{const f=[];return {connect:g=>f.push(g),fire:(...a)=>f.forEach(g=>g(...a))}};const out=[];const callDBus=(...a)=>out.push(a[4]);
 const D2={name:"DP-2",geometry:{x:0,y:268,width:2560,height:1440}},D3={name:"DP-3",geometry:{x:2560,y:0,width:2560,height:1440}},desk={},desk2={};
-const win=o=>Object.assign({normalWindow:true,output:D2,desktops:[desk],noBorder:false,minimized:false,fullScreen:false,frameGeometry:{x:10,y:300,width:800,height:600},fullScreenChanged:sig(),minimizedChanged:sig(),frameGeometryChanged:sig()},o);
+const win=o=>Object.assign({normalWindow:true,output:D2,desktops:[desk],noBorder:false,maximizeMode:0,minimized:false,fullScreen:false,frameGeometry:{x:10,y:300,width:800,height:600},fullScreenChanged:sig(),minimizedChanged:sig(),frameGeometryChanged:sig()},o);
 const list=[win({}),win({normalWindow:false,noBorder:true,frameGeometry:D2.geometry}),win({fullScreen:true,output:D3,desktops:[desk2]})];
 const workspace={windowList:()=>list,currentDesktop:desk,windowAdded:sig(),windowRemoved:sig(),currentDesktopChanged:sig()};
 """+m.FULL_SCRIPT%":1.5"+"""
 const g=win({fullScreen:true});list.push(g);workspace.windowAdded.fire(g);g.frameGeometryChanged.fire();g.minimized=true;g.minimizedChanged.fire();
-const b=win({noBorder:true,output:D3,frameGeometry:D3.geometry,desktops:[]});list.push(b);workspace.windowAdded.fire(b);g.minimized=false;g.minimizedChanged.fire();list.splice(3,1);workspace.windowRemoved.fire(g);workspace.currentDesktop=desk2;list.pop();workspace.currentDesktopChanged.fire();console.log(JSON.stringify(out))"""
-r=subprocess.run(["node","-e",js],capture_output=True,text=True); got=json.loads(r.stdout or "[]"); ok("nothing full | game | minimised | borderless on 2 | both | game closed | other desktop",got==["full ","full DP-2","full ","full DP-3","full DP-2 DP-3","full DP-3"],(got,r.stderr[-300:]))
+const x=win({maximizeMode:3,output:D3,frameGeometry:D3.geometry});list.unshift(x);workspace.windowAdded.fire(x);list.shift();
+const b=win({output:D3,frameGeometry:D3.geometry,desktops:[]});list.push(b);workspace.windowAdded.fire(b);g.minimized=false;g.minimizedChanged.fire();list.splice(3,1);workspace.windowRemoved.fire(g);workspace.currentDesktop=desk2;list.pop();workspace.currentDesktopChanged.fire();console.log(JSON.stringify(out))"""
+r=subprocess.run(["node","-e",js],capture_output=True,text=True); got=json.loads(r.stdout or "[]"); ok("nothing full | game | minimised | (maximised does not count) | borderless on 2 | both | game closed | other desktop",got==["full ","full DP-2","full ","full DP-3","full DP-2 DP-3","full DP-3"],(got,r.stderr[-300:]))
 w=m.Watch(); w.number=7; call=type("C",(),{"return_value":lambda s,v:None})(); arg=lambda t:type("A",(),{"unpack":lambda s:(t,)})()
 w.from_kwin=lambda sender:sender==":1.1"; w.on_call(None,":1.9",0,0,0,arg("full DP-2"),call); w.on_call(None,":1.9",0,0,0,arg("7"),call); ok("another program pretends to be KDE: ignored",w.covered is None and w.seen==0)
 w.on_call(None,":1.1",0,0,0,arg("full DP-2 DP-3"),call); ok("KDE is believed",w.covered==["DP-2","DP-3"]); w.on_call(None,":1.1",0,0,0,arg("full "),call); ok("no full screen",w.covered==[]); w.on_call(None,":1.1",0,0,0,arg("6"),call); ok("an old answer does not count",w.seen==0); w.on_call(None,":1.1",0,0,0,arg("7"),call); ok("the user has moved the mouse",w.seen==7)
