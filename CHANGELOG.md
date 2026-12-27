@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.5 (beta)
+
+**The mouse stays visible in games, and the sandbox is closed towards the desktop.**
+
+- **Games:** the orange edge was a layer over the whole screen, also over a full-screen game, where the user could not see the mouse pointer. Now a screen with a full-screen program (or a borderless one that fills the screen) gets no edge, and on every other screen the edge goes away about ten seconds after Claude's last look, click or key there.
+- **Sandbox:** with "Terminal: Full" and restricted files, the sandbox shares the network with the PC, and Linux's "abstract" sockets belong to the network. A command could reach the desktop's X11 socket that way, and a D-Bus that listens on such a socket. Where the desktop accepts such a connection without a key, the command could press keys and buttons without a question. On the test PC, KDE refused it. Landlock now closes all of them. This needs Linux 6.12 or newer; `penguinhands check` tells you. "Read only" was never affected, nor were the normal D-Bus and Wayland sockets. Thanks to the reader whose review led to this.
+- **Sign:** only KDE's window manager can tell the orange arrow that the mouse was moved. Before, any program of yours could.
+- **Installation:** the guide checks the file's checksum before it installs. This finds a damaged or wrong download. It does not help if someone takes over the GitHub account.
+- **New page:** [when to say no](docs/WHEN-TO-SAY-NO.md).
+
+LIVE_TEST
+
+SHA-256 of `penguinhands.py` 0.9.5:
+`aa729622c8217752102d95922fd0de51c0e79a54e91e9b5e6bd7ab835423654a`
+
 ## 0.9.4 (beta)
 
 **The mouse pointer turns orange while Claude uses it.**

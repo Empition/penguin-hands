@@ -27,7 +27,7 @@ How it works:
 import base64, contextlib, fcntl, glob, io, json, os, queue, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 from shutil import which
 
-VERSION = "0.9.4"
+VERSION = "0.9.5"
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                      "penguinhands")
@@ -238,12 +238,14 @@ def capture(screen):
 # ---------- on-screen sign: a soft orange edge on the screen in use, and Claude's own orange arrow ----------
 class Overlay:
     """Draws click-through layers over ONE screen, the one Claude is using, speaking the Wayland protocol directly.
-    The other screens get no layer at all, so games and videos there are not affected."""
+    The other screens get no layer at all, so games and videos there are not affected. A screen with a full-screen program gets no
+    edge either, and the edge goes away when Claude has not used the screen for a while."""
     ORANGE = (255, 122, 24)
     EDGE = 46                 # width of the glow at the screen edge, in points
     CALM, BUSY = 0.42, 0.85   # strength of the edge: control allowed / Claude is using this screen now
     TINT, TINT_BUSY = 0.025, 0.05
     HOLD = 2.5                # seconds that the edge stays bright after an action
+    IDLE = 8                  # seconds after that until the edge goes away
     ARROW, TIP = 36, 4        # size of the arrow's picture, and where its tip is in it
     GLIDE = 0.22              # seconds that the arrow needs to reach the next place
 
@@ -280,7 +282,8 @@ class Overlay:
             raise Refused("Could not find every screen for the orange sign.")
         self.here = None                                  # the screen with the edge
         self.edge = self.arrow = None                     # layers that exist now
-        self.busy, self.busy_until = False, 0
+        self.covered = set()                              # screens with a full-screen program
+        self.busy, self.busy_until = False, time.monotonic()
         self.spot = self.path = None
         self.go(names[0])
         end = time.monotonic() + 5
@@ -470,8 +473,19 @@ class Overlay:
         self.edge = self.layer(s, 0, 0, 15, on_size)
         self.send(self.edge["surf"], 6)
 
+    def rest(self):
+        """No edge on any screen, until Claude uses one again."""
+        self.remove(self.edge)
+        self.edge, self.here, self.busy = None, None, False
+
+    def cover(self, names):
+        """These screens show a full-screen program. A layer above a game can cost it its mouse pointer."""
+        self.covered = set(names)
+        if self.here in self.covered:
+            self.rest()
+
     def show_edge(self, busy):
-        if busy != self.busy:
+        if self.edge and busy != self.busy:
             self.busy, s = busy, self.edge["screen"]
             if self.edge["shown"]:
                 self.show(self.edge["surf"], s["bright" if busy else "calm"], *s["size"])
@@ -504,8 +518,11 @@ class Overlay:
         if name not in self.screens:
             return
         self.busy_until = time.monotonic() + self.HOLD
-        self.go(name)
-        self.show_edge(True)
+        if name in self.covered:
+            self.rest()
+        else:
+            self.go(name)
+            self.show_edge(True)
         if kind in ("move", "click"):
             self.point(name, x, y)
 
@@ -521,6 +538,8 @@ class Overlay:
                 self.path = None
         if self.busy and now > self.busy_until:
             self.show_edge(False)
+        if self.edge and now > self.busy_until + self.IDLE:
+            self.rest()
 
 def cmd_sign(args):
     """Runs beside the server; it disappears as soon as the server closes its input."""
@@ -532,6 +551,7 @@ def cmd_sign(args):
         sys.exit(1)
     print(json.dumps({"ready": True}), flush=True)
     watch = Watch()
+    watch.full_screens()
     fd, pending = sys.stdin.fileno(), b""
     try:
         while True:
@@ -557,34 +577,62 @@ def cmd_sign(args):
             if watch.moved():                                # the user has taken the mouse
                 watch.end()
                 overlay.hide_arrow()
+            if watch.covered is not None:
+                overlay.cover(watch.covered)
+                watch.covered = None
             overlay.tick()
     finally:
-        watch.end()
+        watch.close()
 
 
 class Watch:
-    """Notices that the user moves the mouse after Claude has used it. KWin says so once; nothing is recorded or passed on."""
+    """Notices that the user moves the mouse after Claude has used it, and which screens show a full-screen program. KWin says so;
+    nothing is recorded or passed on."""
     def __init__(self):
         self.script, self.number, self.seen, self.bus, self.ctx = None, 0, 0, None, None
+        self.full, self.covered = None, None                 # covered: news for the overlay, or None
+
+    def connect(self):
+        if not self.bus:
+            from gi.repository import Gio, GLib
+            bus, self.ctx = Gio.bus_get_sync(Gio.BusType.SESSION, None), GLib.MainContext.default()
+            bus.register_object("/penguinhands", Gio.DBusNodeInfo.new_for_xml(POINTER_XML).interfaces[0], self.on_call, None, None)
+            self.bus = bus
+        return self.bus.get_unique_name()
+
+    def full_screens(self):
+        try:
+            self.full = KWinScript(f"penguinhands-full-{os.getpid()}", FULL_SCRIPT % self.connect())
+        except Exception as e:                               # the edge then also shows over full-screen programs, as before 0.9.5
+            log("cannot see which programs are full screen", reason=f"{type(e).__name__}: {e}")
+
+    def from_kwin(self, sender):
+        """Only KDE's window manager may say these things, no other program."""
+        from gi.repository import GLib
+        try:
+            return self.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+                                      GLib.Variant("(s)", ("org.kde.KWin",)), None, 0, 2000, None).unpack()[0] == sender
+        except Exception:
+            return False
 
     def begin(self, x, y):
         self.end(keep=True)
         try:
-            if not self.bus:
-                from gi.repository import Gio, GLib
-                self.bus, self.ctx = Gio.bus_get_sync(Gio.BusType.SESSION, None), GLib.MainContext.default()
-                self.bus.register_object("/penguinhands", Gio.DBusNodeInfo.new_for_xml(POINTER_XML).interfaces[0], self.on_call, None, None)
-            self.script = KWinScript(f"penguinhands-watch-{os.getpid()}", WATCH_SCRIPT % (self.bus.get_unique_name(), self.number, x, y))
+            self.script = KWinScript(f"penguinhands-watch-{os.getpid()}", WATCH_SCRIPT % (self.connect(), self.number, x, y))
         except Exception as e:                               # the arrow then stays until Claude's next action or the end of the session
             log("cannot see when the user moves the mouse", reason=f"{type(e).__name__}: {e}")
 
     def on_call(self, bus, sender, path, iface, method, args, call):
-        if args.unpack()[0] == str(self.number):             # an answer about an earlier action does not count
-            self.seen = self.number
+        text = args.unpack()[0]
+        if self.from_kwin(sender):
+            if text.startswith("full "):
+                self.covered = text[5:].split()
+            elif text == str(self.number):                   # an answer about an earlier action does not count
+                self.seen = self.number
         call.return_value(None)
 
     def moved(self):
-        while self.script and self.ctx.iteration(False):
+        while self.ctx and self.ctx.iteration(False):
             pass
         return self.script and self.seen == self.number
 
@@ -595,6 +643,12 @@ class Watch:
         self.script, self.number = None, self.number + 1
         if not keep:
             hide_effect(False)
+
+    def close(self):
+        self.end()
+        if self.full:
+            self.full.close()
+        self.full = None
 
 
 class Sign:
@@ -632,6 +686,7 @@ class Sign:
             self.proc.wait()
         if self.proc.returncode:                             # it crashed: do its cleaning up
             KWinScript.remove(f"penguinhands-watch-{self.proc.pid}")
+            KWinScript.remove(f"penguinhands-full-{self.proc.pid}")
             hide_effect(False)
 
 
@@ -659,6 +714,34 @@ function moved() {
 workspace.cursorPosChanged.connect(moved);
 if (Math.abs(workspace.cursorPos.x - (%s)) > 1 || Math.abs(workspace.cursorPos.y - (%s)) > 1)
     moved();
+"""
+
+
+# Tells the sign which screens show a full-screen program, once at the start and whenever that changes. Only monitor names are sent.
+FULL_SCRIPT = """
+let last = null;
+function covers(w) {
+    if (!w || w.deleted || w.minimized || !w.normalWindow || !w.output) return false;
+    if (w.desktops.length && !w.desktops.includes(workspace.currentDesktop)) return false;
+    if (w.fullScreen) return true;
+    const a = w.frameGeometry, b = w.output.geometry;      // a borderless window over the whole screen, as many games use
+    return w.noBorder && a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height;
+}
+function tell() {
+    const names = [...new Set(workspace.windowList().filter(covers).map(w => w.output.name))].sort().join(" ");
+    if (names === last) return;
+    last = names;
+    callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", "At", "full " + names);
+}
+function watch(w) {
+    for (const s of ["fullScreenChanged", "minimizedChanged", "outputChanged", "frameGeometryChanged", "desktopsChanged"])
+        if (w[s]) w[s].connect(tell);
+}
+workspace.windowList().forEach(watch);
+workspace.windowAdded.connect(w => { watch(w); tell(); });
+workspace.windowRemoved.connect(tell);
+workspace.currentDesktopChanged.connect(tell);
+tell();
 """
 
 
@@ -2080,6 +2163,32 @@ def never_places(s):
     return [os.path.realpath(os.path.expanduser(n)) for n in s["never"] if n.startswith(("/", "~")) and not n.startswith(("/dev", "/run"))]
 
 
+# Runs just before bubblewrap. The sandbox shares the network with the PC in "Terminal: Full", and Linux's "abstract" sockets belong to the
+# network: without this lock, a command could talk to the desktop (X11, or D-Bus if it listens there) and so press keys and buttons.
+# Landlock (kernel 6.12 or newer) closes all of them that were made outside. The numbers are the same on every processor.
+LOCK = """
+import ctypes, os, struct, sys
+c = ctypes.CDLL(None, use_errno=True)
+if c.syscall(444, None, 0, 1) >= 6:
+    rules = c.syscall(444, ctypes.create_string_buffer(struct.pack("=QQQ", 0, 0, 1)), 24, 0)
+    if rules < 0 or c.prctl(38, 1, 0, 0, 0) or c.syscall(446, rules, 0):
+        sys.exit("Penguin Hands: the sandbox could not be locked, so nothing was run: " + os.strerror(ctypes.get_errno()))
+    os.close(rules)
+os.execvp(sys.argv[1], sys.argv[1:])
+"""
+
+
+def can_lock():
+    """Can this PC close abstract sockets for the sandbox? Not with an older kernel, nor if bubblewrap needs root's rights to start."""
+    import ctypes
+    path = which("bwrap")
+    return bool(path) and not os.stat(path).st_mode & 0o4000 and ctypes.CDLL(None).syscall(444, None, 0, 1) >= 6
+
+
+def lock():
+    return [sys.executable, "-I", "-c", LOCK] if can_lock() else []
+
+
 def sandbox_command(s, command, folder, guard=None):
     """Restricted modes are enforced by the kernel through bubblewrap, not by reading the command."""
     write = s["terminal"] == "full"
@@ -2394,7 +2503,7 @@ class Server:
             try:
                 with tempfile.TemporaryFile() as out:
                     try:
-                        p = subprocess.Popen(args[:1] + ["--sync-fd", str(w)] + args[1:], cwd="/", stdin=subprocess.DEVNULL, stdout=out,
+                        p = subprocess.Popen(lock() + args[:1] + ["--sync-fd", str(w)] + args[1:], cwd="/", stdin=subprocess.DEVNULL, stdout=out,
                                              stderr=subprocess.STDOUT, start_new_session=True, env=sandbox_env(), pass_fds=[w])
                     finally:
                         os.close(w)
@@ -2781,6 +2890,9 @@ def cmd_check(_):
         print("        One click for the screen: " + ("supported by this version" if v >= 2 else "not supported, KDE will ask too"))
     except Exception as e:
         row("KDE remote desktop portal", False, str(e))
+    if which("bwrap"):
+        print("  OK    Sandbox: closed towards the desktop" if can_lock() else "  NOTE  Sandbox: this kernel cannot close it completely "
+              "(6.12 or newer can). \"Terminal: Read only\" is not affected.")
     v = plasma_version()
     row("Plasma " + ".".join(map(str, v)), v > (0,), "version unknown, scrolling may be weak")
     print("  Control is", "ON" if session_minutes() else "OFF")

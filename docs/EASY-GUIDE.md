@@ -33,16 +33,18 @@ If you don't open the door, nobody comes in. **No answer in 30 seconds means no.
 2. Copy this line, click into Konsole, press **Ctrl+Shift+V** and then **Enter**. It downloads one file:
 
    ```bash
-   curl -L -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
+   curl -fL -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
    ```
 
-3. Do the same with this line. It installs it:
+3. Do the same with this line. It checks that you got exactly the file that was tested, and then installs it:
 
    ```bash
-   python3 ~/penguinhands.py install
+   echo "aa729622c8217752102d95922fd0de51c0e79a54e91e9b5e6bd7ab835423654a  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
    ```
 
 4. Read what Konsole says:
+   - **The line ends with `OK`** (or the same in your language): it is the right file.
+   - **"FAILED"** or "did NOT match": nothing was installed. Reload this page, because there may be a new version, and begin again with step 2. If it fails again, don't install it, and [tell me](https://github.com/Empition/penguin-hands/issues).
    - **"Some parts are missing"**: copy the line it shows you, press Enter and type your password. You don't see the password while you type; that is normal. Then repeat step 3.
    - **"Please quit the Claude app"**: right-click the Claude icon near the clock and choose **Quit**.
 5. The settings window opens.
@@ -69,9 +71,9 @@ You can change this at any time: start menu > **Penguin Hands**.
 1. Start the Claude app.
 2. Write what you want, for example: *Please check how much free space my PC has.*
 3. A window asks if Claude may start. Click **Allow**.
-4. The edge of one screen turns orange. That means: Claude has access now, and this is the screen it is working on. When it changes to another screen, the edge goes with it.
+4. The edge of one screen turns orange. That means: Claude has access now, and this is the screen it is working on. When it changes to another screen, the edge goes with it. If Claude does not need the screen for about ten seconds, the edge goes away until it does. Over a full-screen game or video there is no edge.
    When Claude uses the mouse, the pointer turns orange. Move the mouse, and it is normal and yours again. You share one mouse and one keyboard, so it is best not to click or type while Claude is clicking or typing.
-5. When Claude has finished, the orange edge disappears.
+5. When Claude has finished, it ends its access. You can end it yourself at any time with your emergency button.
 
 ## Your emergency button
 
@@ -90,7 +92,7 @@ Like the red button on a machine: one key, and Claude has no more access to your
 ### Try it
 
 1. Press your key. The message **"STOPPED. Claude has no access until you switch it on again."** appears.
-2. Try it once more while Claude is working, for example during a harmless question. The orange edge must disappear.
+2. Try it once more while Claude is working, for example during a harmless question. Claude must stop and tell you in the chat that it has no access.
 
 If nothing happens, check in the Shortcuts window that the key is really shown at **Penguin Hands STOP** and that you clicked **Apply**.
 
@@ -116,7 +118,7 @@ Claude cannot do this. Only you can: start menu > **Penguin Hands**, tick **Clau
 ## Good habits
 
 - Close windows Claude should not see, for example your bank or private messages.
-- Read the **red** and **orange** windows before you click yes.
+- Read the **red** and **orange** windows before you click yes. [When to say no](WHEN-TO-SAY-NO.md) helps you decide.
 - If you are not sure, click **Don't allow** and ask Claude to explain.
 - Never type a password into the chat.
 

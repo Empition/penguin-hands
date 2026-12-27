@@ -33,6 +33,31 @@ def shake():
 threading.Thread(target=shake,daemon=True).start(); t=time.time(); r,ev=do(s,"click",screen=1,x=5,y=5); d=time.time()-t; go.clear(); ok(f"waits a little, not for long ({d:.1f} s)",not r[1] and 1.4<d<3.5,d); time.sleep(.1)
 put(s,"100 200"); i=s.post("scroll",screen=1,x=5,y=5,steps=20); time.sleep(.6); s.off(); q=s.wait(i,8); ok("emergency stop in the middle of an action",q and q["result"]["isError"],q)
 s.end()
+print("the edge: never over a full-screen program, and not for ever")
+class O(m.Overlay):                                   # the real rules; only the drawing is left out
+    def __init__(s): s.covered=set(); s.edge=s.arrow=s.path=s.spot=s.here=None; s.busy=False; s.busy_until=0; s.screens={n:{"scale":1,"arrow":1,"size":(9,9),"calm":0,"bright":1} for n in ("A","B")}; s.compositor=s.shell=s.shm=0; s.next_id=2; s.handlers={}
+    def layer(s,sc,*a): return {"surf":1,"layer":2,"screen":sc,"shown":True}
+    def send(s,*a,**k): pass
+where=lambda o: next((n for n in o.screens if o.edge and o.edge["screen"] is o.screens[n]),None)
+o=O(); o.event("look","A"); ok("Claude looks at A: edge on A",where(o)=="A" and o.busy); o.event("look","B"); ok("then B: only on B",where(o)=="B")
+o.cover(["B"]); ok("a game starts on B: the edge is gone at once",where(o) is None); o.event("look","B"); ok("Claude looks at the game: still no edge",where(o) is None)
+o.event("click","B",5,5); ok("Claude clicks there: the orange arrow is shown, without the edge",where(o) is None and o.arrow and o.arrow["screen"] is o.screens["B"]); o.hide_arrow()
+o.event("look","A"); ok("the other screen has its edge",where(o)=="A"); o.event("look","B"); ok("and loses it when Claude goes to the game",where(o) is None)
+o.cover([]); ok("game closed: no edge without a reason",where(o) is None); o.event("look","B"); ok("next look: edge again",where(o)=="B")
+o.busy_until=time.monotonic()-1; o.tick(); ok("calm after a moment",where(o)=="B" and not o.busy); o.busy_until=time.monotonic()-o.IDLE-1; o.tick(); ok("gone when Claude does not use the screen",where(o) is None); o.tick(); o.event("type","A"); ok("back with the next action",where(o)=="A" and o.busy)
+print("which screens are full, KWin's side"); import subprocess,json
+js="""const sig=()=>{const f=[];return {connect:g=>f.push(g),fire:(...a)=>f.forEach(g=>g(...a))}};const out=[];const callDBus=(...a)=>out.push(a[4]);
+const D2={name:"DP-2",geometry:{x:0,y:268,width:2560,height:1440}},D3={name:"DP-3",geometry:{x:2560,y:0,width:2560,height:1440}},desk={},desk2={};
+const win=o=>Object.assign({normalWindow:true,output:D2,desktops:[desk],noBorder:false,minimized:false,fullScreen:false,frameGeometry:{x:10,y:300,width:800,height:600},fullScreenChanged:sig(),minimizedChanged:sig(),frameGeometryChanged:sig()},o);
+const list=[win({}),win({normalWindow:false,noBorder:true,frameGeometry:D2.geometry}),win({fullScreen:true,output:D3,desktops:[desk2]})];
+const workspace={windowList:()=>list,currentDesktop:desk,windowAdded:sig(),windowRemoved:sig(),currentDesktopChanged:sig()};
+"""+m.FULL_SCRIPT%":1.5"+"""
+const g=win({fullScreen:true});list.push(g);workspace.windowAdded.fire(g);g.frameGeometryChanged.fire();g.minimized=true;g.minimizedChanged.fire();
+const b=win({noBorder:true,output:D3,frameGeometry:D3.geometry,desktops:[]});list.push(b);workspace.windowAdded.fire(b);g.minimized=false;g.minimizedChanged.fire();list.splice(3,1);workspace.windowRemoved.fire(g);workspace.currentDesktop=desk2;list.pop();workspace.currentDesktopChanged.fire();console.log(JSON.stringify(out))"""
+r=subprocess.run(["node","-e",js],capture_output=True,text=True); got=json.loads(r.stdout or "[]"); ok("nothing full | game | minimised | borderless on 2 | both | game closed | other desktop",got==["full ","full DP-2","full ","full DP-3","full DP-2 DP-3","full DP-3"],(got,r.stderr[-300:]))
+w=m.Watch(); w.number=7; call=type("C",(),{"return_value":lambda s,v:None})(); arg=lambda t:type("A",(),{"unpack":lambda s:(t,)})()
+w.from_kwin=lambda sender:sender==":1.1"; w.on_call(None,":1.9",0,0,0,arg("full DP-2"),call); w.on_call(None,":1.9",0,0,0,arg("7"),call); ok("another program pretends to be KDE: ignored",w.covered is None and w.seen==0)
+w.on_call(None,":1.1",0,0,0,arg("full DP-2 DP-3"),call); ok("KDE is believed",w.covered==["DP-2","DP-3"]); w.on_call(None,":1.1",0,0,0,arg("full "),call); ok("no full screen",w.covered==[]); w.on_call(None,":1.1",0,0,0,arg("6"),call); ok("an old answer does not count",w.seen==0); w.on_call(None,":1.1",0,0,0,arg("7"),call); ok("the user has moved the mouse",w.seen==7)
 print("pictures"); o=m.Overlay.__new__(m.Overlay)
 for sc in (1,2):
     d=o.arrow_picture(sc); k=o.ARROW*sc; im=Image.frombytes("RGBA",(k,k),d,"raw","BGRA"); px=[im.getpixel((x,y)) for x in range(k) for y in range(k)]

@@ -18,6 +18,7 @@ Claude can misunderstand you, make mistakes, or be misled by text on a web page 
 | Nothing from the sandbox starts by itself later | startup files, program folders and tool settings are read-only there, and so are the folders' names. Changing them needs your yes in a purple window, for one command |
 | The sandbox does not see the Claude app's variables | only a short list is passed on (`ENV_KEEP`) |
 | No network in Read only | the sandbox has no network |
+| The sandbox cannot use the desktop (D-Bus, Wayland, X11) | its sockets in `/run` and `/tmp` are not there; "abstract" sockets are closed by Landlock, from Linux 6.12 on |
 | Nothing seems saved that is not | hidden places in the sandbox are read-only, so saving there fails instead of vanishing |
 | Administrator rights only with your password | polkit's own window; Penguin Hands never sees the password |
 | Emergency stop | checked every 20 milliseconds while a command runs, and before every click and key |
@@ -37,8 +38,10 @@ The text check is also strict in the other direction: a harmless command that me
 
 - **Programs you start yourself.** A sandboxed command can still change files in the folders it may write to, for example a script in a project. If you run that script later, it runs with your rights. The list of startup places (`STARTUP_FILES`, `STARTUP_DIRS`) covers the common ones and cannot be complete.
 - **Services on this PC.** With "Terminal: Full", the sandbox has a network, so it can reach programs that listen on this computer.
+- **Abstract sockets on older systems.** Before Linux 6.12, or if `bwrap` is installed with root's rights (setuid), "Terminal: Full" can reach them. `penguinhands check` shows a note then. "Read only" is not affected.
 - **Stand-ins.** While a command runs in a sandbox that may write to your home folder, empty stand-ins for missing startup files exist there, for example a folder `bin`. They are removed right after it, or after a crash at the next start.
 - **A replaced link** (for example `~/.bashrc` that points to a dotfiles folder) is put back right after the command, not prevented during it.
+- **An edge that is always visible.** The orange edge shows where Claude is active now, not that a session is open. It is not shown over full-screen programs.
 - **What is on your screen.** With the screen on, Claude sees everything visible, including messages. Close what it should not see.
 - **Programs with mouse and keyboard.** With "View, mouse and keyboard", Claude can use any open program, for example a file manager or a terminal window. The red question belongs to the terminal tool only and does **not** appear for a deletion made with the mouse.
 - **What Claude sees goes to Anthropic** through the Claude app, as with everything you send there.
@@ -55,5 +58,5 @@ SSH and GPG keys, KDE wallet and keyrings, browser profiles, the Claude app's se
 1. Start with **Look, don't touch**.
 2. Give the emergency stop a key and try it once.
 3. Keep "Ask me again before" on **Deleting data** or **Every change**.
-4. Read the command in the red and orange windows before you click.
+4. Read the command in the red and orange windows before you click. See [when to say no](WHEN-TO-SAY-NO.md).
 5. Have a backup.

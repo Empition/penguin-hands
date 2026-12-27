@@ -6,6 +6,8 @@ You write in the Claude app what you want, in your own words. Claude can then do
 
 ## What's new
 
+**0.9.5:** the orange edge never lies over a full-screen game any more, where it could hide the mouse pointer. It also closes a gap in the sandbox, adds a checksum to the installation and has a new page: [when to say no](docs/WHEN-TO-SAY-NO.md). **Please update if you use "Terminal: Full" with chosen folders or with "Messages off".**
+
 **0.9.4:** your mouse pointer turns orange while Claude uses it. It stays where Claude left it, and it is normal again as soon as you move the mouse. To update, install again; your settings are kept.
 
 **0.9.3:** the orange edge shows only on the screen Claude is working on.
@@ -60,11 +62,13 @@ You need all three:
 **Short version:** open Konsole and paste
 
 ```bash
-curl -L -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
-python3 ~/penguinhands.py install
+curl -fL -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
+echo "aa729622c8217752102d95922fd0de51c0e79a54e91e9b5e6bd7ab835423654a  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
 ```
 
-It tells you if something is missing, waits until you have closed the Claude app, makes a backup of the app's settings and then opens the settings window. Nothing is allowed until you choose it.
+The second line first checks that you got exactly the file that was tested. If it does not match, nothing is installed: reload this page, because there may be a new version, and copy both lines again.
+
+The installer tells you if something is missing, waits until you have closed the Claude app, makes a backup of the app's settings and then opens the settings window. Nothing is allowed until you choose it.
 
 ## Set your emergency button
 
@@ -87,11 +91,12 @@ What it cannot do: undo things that are already done. [More in the easy guide](d
 
 - **A purple window** ([picture](docs/window-startup.png)) asks before a sandboxed command may change startup files or installed programs. Your yes counts once.
 - **No answer in 30 seconds means no.**
-- **An orange edge** shows which screen Claude is working on. Your other screens stay as they are.
+- **An orange edge** shows which screen Claude is working on. It goes away when Claude has not used the screen for about ten seconds, and it is never shown over a full-screen program.
 - **An orange mouse pointer** means: Claude is using the mouse. Your PC has one mouse and one keyboard, and you share them. Move the mouse, and the pointer is normal and yours again.
 
 ![Two screens: Claude works on the left one, with an orange edge and an orange pointer](docs/orange-pointer.png)
 
+- **Not sure what to answer?** Read [when to say no](docs/WHEN-TO-SAY-NO.md).
 - **Stop at any time:** press your [emergency button](#set-your-emergency-button), or start menu > **Penguin Hands STOP**.
 
 ---

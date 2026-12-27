@@ -42,10 +42,10 @@ The Claude app starts `penguinhands serve` as a local tool and talks to it over 
 | `session_minutes`, `require_enabled`, `switch` | the on/off switch |
 | `log` | the log, readable only by you, renamed to `.old` at 2 MB |
 | `read_outputs`, `crop_box`, `capture`, `encode_picture` | monitors and screenshots |
-| `Overlay`, `cmd_sign`, `Sign` | the orange edge on the screen in use, and the orange arrow. Other screens get no layer at all |
+| `Overlay`, `cmd_sign`, `Sign` | the orange edge on the screen in use, and the orange arrow. Other screens get no layer at all, nor do screens with a full-screen program. About ten seconds after the last action, the edge goes away |
 | `Portal.take`, `user_pointer` | one real pointer, shared with the user. A small KWin script reports its place. Claude waits up to 1.5 s for a moment in which you do not move the mouse, then the pointer goes to the target and stays there |
 | `Portal.turn_orange`, `hide_effect` | KDE draws its pointer above everything, so it has to be hidden for the orange arrow to be seen. This uses KDE's own effect "Hide Cursor" (Plasma 6.2 or newer), loaded only while the pointer is orange; KDE's settings are not changed. The effect hides the pointer after a key press, so key code 240 is sent (`KEY_UNKNOWN`, empty in the keyboard layouts). KDE itself shows the normal pointer again when the mouse moves. Without the effect, the normal pointer is seen on top of the orange arrow |
-| `Watch` | a small KWin script that tells the sign once that you have moved the mouse. The orange arrow then disappears and the effect is unloaded. Movements are not recorded |
+| `Watch` | a small KWin script that tells the sign once that you have moved the mouse. The orange arrow then disappears and the effect is unloaded. Movements are not recorded. A second script (`FULL_SCRIPT`) says which monitors show a full-screen program; only the monitors' names are sent. Messages from any program other than KWin are ignored |
 | `Portal` | KDE's permission, mouse, keyboard, clipboard |
 | `check_text`, `parse_combo` | what may be typed and pressed |
 | `CHOICES`, `DEFAULTS`, `PROFILES`, `clean_settings` | the settings; anything damaged falls back to the safest value |
@@ -54,6 +54,7 @@ The Claude app starts `penguinhands serve` as a local tool and talks to it over 
 | `call_user` | notification and sound |
 | `make_settings_window`, `cmd_settings`, `finish_settings` | the settings window |
 | `check_command`, `sandbox_command` | text rules and sandbox |
+| `LOCK`, `can_lock` | Landlock, set just before bubblewrap: no connection to abstract sockets made outside the sandbox |
 | `Guard`, `sweep` | keep startup files closed while a sandboxed command runs, and tidy up afterwards |
 | `ROOT_RUNNER` | runs as root after your password, stops the command when access ends |
 | `clean_output`, `read_output`, `end_group` | output and stopping processes |
@@ -72,7 +73,7 @@ The Claude app starts `penguinhands serve` as a local tool and talks to it over 
 | `~/.config/penguinhands/screen-permission` | KDE's token, only if you choose "One click" |
 | `~/.local/state/penguinhands/enabled` | the switch: missing means off |
 | `~/.local/state/penguinhands/penguinhands.log` | the log. It contains the commands, so it can contain private text |
-| `~/.local/state/penguinhands/settings.lock`, `on-top-*.js` | small working files |
+| `~/.local/state/penguinhands/settings.lock`, `on-top-*.js`, `penguinhands-*.js` | small working files |
 | `~/.local/share/applications/penguinhands.desktop` | the start menu entry for the settings |
 | `~/.local/share/applications/penguinhands-stop.desktop` | the start menu entry "Penguin Hands STOP" |
 

@@ -8,7 +8,7 @@ Nothing here needs Penguin Hands to be installed. Do as much as you like.
 sha256sum penguinhands.py
 ```
 
-Compare the result with the [changelog](../CHANGELOG.md).
+Compare the result with the [changelog](../CHANGELOG.md). The [installation](EASY-GUIDE.md#install-it) does this by itself. It shows that you have the file that was published here. It does not protect you if someone has taken over the GitHub account, because that person could change the checksum too.
 
 ## 1. Read it
 
@@ -46,14 +46,16 @@ You should see five lines: one text pattern (`re.compile`), Qt's `.exec()` twice
 They use throwaway folders, not your settings. Needs `bubblewrap`, `node` and `procps`. Run them as a normal user, not as root:
 
 ```bash
-for t in box run win fuzz realask; do python3 tests/$t.py penguinhands.py; done
+for t in docs box startup overwrite pointer run win fuzz realask; do python3 tests/$t.py penguinhands.py; done
 ```
 
 | File | What it tests |
 |---|---|
+| `docs.py` | the checksum in the guide belongs to this program |
+| `pointer.py` | the mouse, the orange arrow and the orange edge, also with full-screen programs |
 | `overwrite.py` | replacing files asks, everyday commands do not |
 | `startup.py` | attacks on startup files from inside the sandbox, and everyday work that must keep working. Run it as a normal user, not as root |
-| `box.py` | the restricted modes with the real sandbox and planted "secret" files |
+| `box.py` | the restricted modes with the real sandbox, planted "secret" files, and a real D-Bus on an abstract socket |
 | `run.py` | the server: refusals, time limits, output, emergency stop, closing |
 | `win.py` | the windows, the settings, installing and removing |
 | `fuzz.py` | 1,200 random and malformed calls |
