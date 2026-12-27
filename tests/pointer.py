@@ -14,7 +14,7 @@ r,ev=do(s,"click",screen=1,x=728,y=409); P=pos(ev)
 ok("click works",not r[1],r[0]); ok("goes to the target on screen 1 and stays there",len(P)==1 and P[0][0]==0 and abs(P[0][1]-1280)<2 and abs(P[0][2]-719)<2,P)
 kinds=[e[0] if e[0]!="sign" else "sign-"+e[1] for e in ev]; K="NotifyKeyboardKeycode"; B="NotifyPointerButton"
 ok("arrow, pointer, buttons, then the normal pointer is hidden",kinds==["sign-move","NotifyPointerMotionAbsolute","sign-click",B,B,K,K,"sign-rest"],kinds)
-keys=[e[1] for e in ev if e[0]==K]; ok("only the key without a function",keys==[[85,1],[85,0]],keys)
+keys=[e[1] for e in ev if e[0]==K]; ok("only the key without a function",keys==[[240,1],[240,0]],keys)
 rest=[e for e in ev if e[0]=="sign" and e[1]=="rest"][0]; ok("the watch knows the real place",abs(rest[3]-1280)<2 and abs(rest[4]-843)<2,rest)
 r,ev=do(s,"click",screen=1,x=100,y=100); kinds=[e[0] if e[0]!="sign" else "sign-"+e[1] for e in ev]; ok("same screen: turns orange where it is, then glides",kinds[:4]==["sign-move",K,K,"sign-move"],kinds); mv=[e for e in ev if e[0]=="sign" and e[1]=="move"]; ok("begins where the mouse is",abs(mv[0][3]-1280)<2 and abs(mv[0][4]-719)<2,mv)
 r,ev=do(s,"click",screen=1,x=5,y=5,double=True); ok("double click: one trip, two clicks",len(pos(ev))==1 and sum(e[0]==B for e in ev)==4,ev)

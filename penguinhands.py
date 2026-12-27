@@ -55,7 +55,7 @@ KEYS.update({c: 2 + i for i, c in enumerate("1234567890-=")})
 KEYS.update({c: 16 + i for i, c in enumerate("qwertyuiop[]")})
 KEYS.update({c: 30 + i for i, c in enumerate("asdfghjkl;'`")})
 KEYS.update({c: 43 + i for i, c in enumerate("\\zxcvbnm,./")})
-NO_KEY = 85               # a key code that no keyboard layout uses: programs see nothing in it, see Portal.turn_orange
+NO_KEY = 240              # KEY_UNKNOWN, empty in the keyboard layouts: programs see nothing in it, see Portal.turn_orange
 BLOCKED_TEXT = re.compile(r"\b(sudo|su|pkexec|doas|passwd|run0|kdesu)\b", re.I)
 
 
@@ -574,7 +574,7 @@ class Watch:
                 from gi.repository import Gio, GLib
                 self.bus, self.ctx = Gio.bus_get_sync(Gio.BusType.SESSION, None), GLib.MainContext.default()
                 self.bus.register_object("/penguinhands", Gio.DBusNodeInfo.new_for_xml(POINTER_XML).interfaces[0], self.on_call, None, None)
-            self.script = KWinScript(f"penguinhands-watch-{os.getpid()}", WATCH_SCRIPT % (x, y, self.bus.get_unique_name(), self.number))
+            self.script = KWinScript(f"penguinhands-watch-{os.getpid()}", WATCH_SCRIPT % (self.bus.get_unique_name(), self.number, x, y))
         except Exception as e:                               # the arrow then stays until Claude's next action or the end of the session
             log("cannot see when the user moves the mouse", reason=f"{type(e).__name__}: {e}")
 
@@ -630,6 +630,9 @@ class Sign:
         except (OSError, subprocess.TimeoutExpired):
             self.proc.kill()
             self.proc.wait()
+        if self.proc.returncode:                             # it crashed: do its cleaning up
+            KWinScript.remove(f"penguinhands-watch-{self.proc.pid}")
+            hide_effect(False)
 
 
 # ---------- KDE remote desktop portal ----------
@@ -649,15 +652,13 @@ POINTER_SCRIPT = """callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", 
 
 # Tells the sign once when the pointer is no longer where Claude left it.
 WATCH_SCRIPT = """
-function look() {
-    const at = workspace.cursorPos;
-    if (Math.abs(at.x - (%s)) > 2 || Math.abs(at.y - (%s)) > 2) {
-        workspace.cursorPosChanged.disconnect(look);
-        callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", "At", "%d");
-    }
+function moved() {
+    workspace.cursorPosChanged.disconnect(moved);
+    callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", "At", "%d");
 }
-workspace.cursorPosChanged.connect(look);
-look();
+workspace.cursorPosChanged.connect(moved);
+if (Math.abs(workspace.cursorPos.x - (%s)) > 1 || Math.abs(workspace.cursorPos.y - (%s)) > 1)
+    moved();
 """
 
 
@@ -1191,6 +1192,16 @@ class KWinScript:
     def call(self, path, iface, method, sig=None, args=None):
         answer = self.bus.call_sync("org.kde.KWin", path, iface, method, self.GLib.Variant(sig, args) if sig else None, None, 0, 2000, None)
         return (answer.unpack() or (None,))[0]
+
+    @classmethod
+    def remove(cls, name):
+        """Take out a script that another process has loaded, if it is still there."""
+        old = cls.__new__(cls)
+        old.name, old.file = name, os.path.join(STATE, name + ".js")
+        if os.path.exists(old.file):
+            from gi.repository import Gio, GLib
+            old.GLib, old.bus = GLib, Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            old.close()
 
     def close(self):
         try:
