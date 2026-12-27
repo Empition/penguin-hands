@@ -15,7 +15,7 @@ class Bus:
             return types.SimpleNamespace(unpack=lambda:(clip[0],))
         rec(meth,[x for x in v[2:]] if len(v)>2 else [])
         if meth=="NotifyPointerMotionAbsolute" and os.path.exists(T+"/pointer") and not os.path.exists(T+"/held"):
-            o=m.read_outputs()[v[2]]; open(T+"/pointer","w").write(f"{o['x']+v[3]} {o['y']+v[4]}")
+            o=m.read_outputs()[v[2]]; open(T+"/pointer.own","w").write(f"{o['x']+v[3]} {o['y']+v[4]}"); os.replace(T+"/pointer.own",T+"/pointer")
     def signal_unsubscribe(s,x): pass
 class P(m.Portal):
     def __init__(s):

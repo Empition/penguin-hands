@@ -2,7 +2,8 @@
 import sys,os,time,importlib.util,threading
 here=os.path.dirname(os.path.abspath(__file__)); src=open(here+"/run.py").read().split('\ns=S()\n')[0]; exec(src)
 spec=importlib.util.spec_from_file_location("pc",prog); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-def put(s,t): open(s.T+"/pointer","w").write(t)
+def put(s,t):                                         # in one step, so that nobody reads a half-written place
+    open(s.T+"/pointer.new","w").write(t); os.replace(s.T+"/pointer.new",s.T+"/pointer")
 def new(s,k): return [e for e in s.ev()[k:] if e[0] in ("sign","NotifyPointerMotionAbsolute","NotifyPointerButton","NotifyPointerAxisDiscrete","NotifyKeyboardKeycode")]
 def pos(ev): return [e[1] for e in ev if e[0]=="NotifyPointerMotionAbsolute"]
 def do(s,name,**a):
@@ -28,8 +29,8 @@ put(s,"100 200"); open(s.T+"/held","w").close(); r,ev=do(s,"click",screen=1,x=50
 r,ev=do(s,"scroll",screen=1,x=500,y=300,steps=1); ok("a game holds the mouse: no scrolling either",r[1] and not any("Axis" in e[0] for e in ev),r[0]); os.remove(s.T+"/held")
 print("the user is moving the mouse"); go=[1]
 def shake():
-    i=0
-    while go: i+=1; put(s,f"{500+i} 300"); time.sleep(.02)
+    i=0; mine=None
+    while go and (mine is None or open(s.T+"/pointer").read()==mine): i+=1; mine=f"{500+i} 300"; put(s,mine); time.sleep(.02)      # until Claude has the pointer
 threading.Thread(target=shake,daemon=True).start(); t=time.time(); r,ev=do(s,"click",screen=1,x=5,y=5); d=time.time()-t; go.clear(); ok(f"waits a little, not for long ({d:.1f} s)",not r[1] and 1.4<d<3.5,d); time.sleep(.1)
 put(s,"100 200"); i=s.post("scroll",screen=1,x=5,y=5,steps=20); time.sleep(.6); s.off(); q=s.wait(i,8); ok("emergency stop in the middle of an action",q and q["result"]["isError"] and pos(s.ev())[-1]==[0,100.0,76.0],(q,pos(s.ev())[-1:]))
 s.end()
