@@ -9,6 +9,8 @@
 - How: KDE's own effect "Hide Cursor" hides the normal pointer and the orange arrow takes its place. The effect is on only while the pointer is orange. Your KDE settings are not changed, and if you use this effect yourself, it stays on.
 - Limits: during the click itself, the normal pointer can be seen for a moment. If you click without moving the mouse, the normal pointer appears on top of the orange one until you move it. The program in front gets one key press without a meaning; a "press any key" screen could react to it. Before Plasma 6.2, the normal pointer stays visible on top of the orange arrow.
 
+Tested live on one PC (Nobara 44, KDE Plasma 6.8.4, two monitors): click, right click, menus, scrolling and typing; the pointer stayed orange, and was normal again when the user moved the mouse. The extra key left nothing in the text. The movement check was also tested in KWin 5.27. A game that holds the mouse was only simulated.
+
 SHA-256 of `penguinhands.py` 0.9.4:
 `03bb432c6ec72dbfbc870b6431f893e30ebfe5cb6c59ee3d1d3c429157f11f60`
 
