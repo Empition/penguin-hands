@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.3 (beta)
+
+**Claude has its own orange mouse arrow, and only the screen it is working on has the orange edge.**
+
+- The edge moves with Claude from screen to screen. The other screens get nothing drawn on them any more.
+- The ring around the mouse is gone. Claude's mouse is a normal arrow, but orange. It glides to its target and disappears 4 seconds after the last action.
+- Your mouse stays where it is. KDE has only one real pointer, so Claude borrows it for a click (about a tenth of a second), then puts it back. If you are moving the mouse, it first waits for a pause, at most 1.5 seconds.
+- Before every click, Claude checks that the pointer really arrived. If a full-screen game is holding the mouse, nothing is clicked.
+- Limits: a click still gives its window the keyboard. If you hold a mouse button down while Claude clicks, the two can disturb each other.
+- New option `stay` for clicks: leaves the pointer there, for menus that close when the mouse leaves them.
+- 25 new checks in `tests/pointer.py`.
+
+Tested live on one PC (Nobara 44, KDE Plasma 6.8.4, two monitors): edge on one screen only, click, double click, scrolling, typing, a menu inside a menu. The pointer came back to the same pixel every time, after 0.09 to 0.15 seconds. Also tested in KWin 5.27 with two virtual screens. A game that holds the mouse was only simulated.
+
+SHA-256 of `penguinhands.py` 0.9.3:
+`a4b79ac05905cae7efc598d0c94383f280364cf75e998ae2adbb9173cacd282a`
+
 ## 0.9.2 (beta)
 
 **"Deleting data" now also asks before a command replaces a file that is already there.** The red window said "delete or overwrite", but for commands like `echo > file`, `mv`, `cp`, `tee` or `sed -i` it did not appear.

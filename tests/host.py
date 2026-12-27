@@ -14,16 +14,21 @@ class Bus:
             if meth.startswith("set"): clip[0]=v[0]; rec("clip",v[0]); return types.SimpleNamespace(unpack=lambda:())
             return types.SimpleNamespace(unpack=lambda:(clip[0],))
         rec(meth,[x for x in v[2:]] if len(v)>2 else [])
+        if meth=="NotifyPointerMotionAbsolute" and os.path.exists(T+"/pointer") and not os.path.exists(T+"/held"):
+            o=m.read_outputs()[v[2]]; open(T+"/pointer","w").write(f"{o['x']+v[3]} {o['y']+v[4]}")
     def signal_unsubscribe(s,x): pass
 class P(m.Portal):
     def __init__(s):
         s.GLib=types.SimpleNamespace(Variant=V,Error=Err); s.Gio=types.SimpleNamespace(DBusCallFlags=types.SimpleNamespace(NONE=0))
-        s.bus=Bus(); s.session=s.closed_sub=s.sign=s.where=None; s.screens=[]; s.last_input=0; s.view=False; s.count=0; s.notch=None
+        s.bus=Bus(); s.session=s.closed_sub=s.sign=s.where=None; s.screens=[]; s.last_input=0; s.view=False; s.count=0; s.notch=None; s.at=[]
+    def user_pointer(s):                         # KWin's answer: T/pointer holds "x y", or nothing = KWin does not answer
+        try: x,y=open(T+"/pointer").read().split(); return float(x),float(y)
+        except (OSError,ValueError): return None
     def pump(s): pass
     def start(s,view=False,remember=False):
         s.view=view; s.session="/s"
         s.screens=[{**o,"node":i,"shot":None} for i,o in enumerate(m.read_outputs())]
-        s.sign=types.SimpleNamespace(alive=lambda:True,tell=lambda *a:None,close=lambda:None)
+        s.sign=types.SimpleNamespace(alive=lambda:True,tell=lambda *a:rec("sign",*a),close=lambda:None)
 m.Portal=P
 def ask(kind,data,stopped,timeout=120):
     rec("ask",kind,data.get("detail"))

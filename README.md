@@ -6,6 +6,8 @@ You write in the Claude app what you want, in your own words. Claude can then do
 
 ## What's new
 
+**0.9.3:** Claude has its own orange mouse arrow, and your mouse comes back to its place after every click. The orange edge now shows only on the screen Claude is working on. To update, install again; your settings are kept.
+
 **0.9.2:** "Deleting data" now also asks before a command overwrites a file that is already there, and the red window names the file. It also fixes a stutter of the whole screen while a KDE program started by Claude was open.
 
 **0.9.1, a security update:** a sandboxed command can no longer leave something behind that runs later by itself. **Please update if you have 0.9.0** and use "Messages off" with "All files", or chose your whole home folder.
@@ -83,7 +85,11 @@ What it cannot do: undo things that are already done. [More in the easy guide](d
 
 - **A purple window** ([picture](docs/window-startup.png)) asks before a sandboxed command may change startup files or installed programs. Your yes counts once.
 - **No answer in 30 seconds means no.**
-- **An orange edge** on the screen shows that Claude has access.
+- **An orange edge** shows which screen Claude is working on. Your other screens stay as they are.
+- **An orange mouse arrow** is Claude's mouse. Yours stays yours: for a click, Claude borrows the real pointer for about a tenth of a second and puts it back where you had it.
+
+![Claude's orange arrow and edge on screen 1, your own mouse on screen 2](docs/two-mice.png)
+
 - **Stop at any time:** press your [emergency button](#set-your-emergency-button), or start menu > **Penguin Hands STOP**.
 
 ---

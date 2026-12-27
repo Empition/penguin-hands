@@ -42,7 +42,8 @@ The Claude app starts `penguinhands serve` as a local tool and talks to it over 
 | `session_minutes`, `require_enabled`, `switch` | the on/off switch |
 | `log` | the log, readable only by you, renamed to `.old` at 2 MB |
 | `read_outputs`, `crop_box`, `capture`, `encode_picture` | monitors and screenshots |
-| `Overlay`, `cmd_sign`, `Sign` | the orange edge and ring |
+| `Overlay`, `cmd_sign`, `Sign` | the orange edge on the screen in use, and Claude's arrow. Other screens get no layer at all |
+| `Portal.borrow`, `user_pointer` | the borrowed pointer: KDE has one real pointer, so a small KWin script reports its place, it jumps to the target for the click and goes back. It waits up to 1.5 s for a moment in which you do not move the mouse. Not given back with "focus follows mouse", or when Claude asks for `stay` (menus that close without the mouse) |
 | `Portal` | KDE's permission, mouse, keyboard, clipboard |
 | `check_text`, `parse_combo` | what may be typed and pressed |
 | `CHOICES`, `DEFAULTS`, `PROFILES`, `clean_settings` | the settings; anything damaged falls back to the safest value |

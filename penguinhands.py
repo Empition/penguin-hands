@@ -18,14 +18,15 @@ How it works:
   * In that sandbox, startup files and program folders are read-only. Changing them asks you in a purple window.
   * "Full" with all files is NOT a sandbox: the limits read the text of a command and can be tricked.
   * Administrator commands need your password every time, typed in the system's own window.
-  * While Claude has the screen, the screens have an orange edge and its pointer an orange ring.
+  * The screen Claude is working on has an orange edge, the others have none. Claude's mouse is an orange arrow of its own.
+  * KDE has only one real pointer. Claude borrows it for the moment of a click and puts it back where you had it.
   * The emergency stop also ends background jobs that Claude started. Desktop programs started with "setsid -f" stay open.
   * It opens no network ports and sends nothing anywhere by itself. What Claude sees goes to the Claude app.
 """
-import base64, fcntl, glob, io, json, os, queue, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, threading, time
+import base64, contextlib, fcntl, glob, io, json, os, queue, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 from shutil import which
 
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                      "penguinhands")
@@ -232,17 +233,21 @@ def capture(screen):
     return data, mime, img.size, f"Spectacle {taken - begin:.1f} s, picture {time.monotonic() - taken:.1f} s"
 
 
-# ---------- on-screen sign: a soft orange edge and a ring around Claude's pointer ----------
+# ---------- on-screen sign: a soft orange edge on the screen in use, and Claude's own orange arrow ----------
 class Overlay:
-    """Draws click-through layers over the screens, speaking the Wayland protocol directly (no extra packages)."""
+    """Draws click-through layers over ONE screen, the one Claude is using, speaking the Wayland protocol directly.
+    The other screens get no layer at all, so games and videos there are not affected."""
     ORANGE = (255, 122, 24)
     EDGE = 46                 # width of the glow at the screen edge, in points
     CALM, BUSY = 0.42, 0.85   # strength of the edge: control allowed / Claude is using this screen now
     TINT, TINT_BUSY = 0.025, 0.05
-    RING = 92
-    HOLD = 2.5                # seconds that a screen stays bright after an action
+    HOLD = 2.5                # seconds that the edge stays bright after an action
+    ARROW, TIP = 36, 4        # size of the arrow's picture, and where its tip is in it
+    STAY = 4                  # seconds that the arrow stays after an action
+    GLIDE = 0.22              # seconds that the arrow needs to reach the next place
 
     def __init__(self, names):
+        """The first name is the screen that gets the edge at the start."""
         import socket
         self.socket_mod = socket
         path = os.environ.get("WAYLAND_DISPLAY") or "wayland-0"
@@ -263,19 +268,22 @@ class Overlay:
             if iface == "wl_output":
                 if ver < 4:
                     raise Refused("This desktop does not report monitor names.")
-                info = {"name": None}
+                info = {"name": None, "scale": 1, "gid": gid}
                 oid = self.new(lambda op, data, info=info: self.on_output(info, op, data))
                 self.send(registry, 0, "usuu", gid, iface, 4, oid)
                 self.outputs[oid] = info
         self.roundtrip()
-        self.screens = {}
-        for oid, info in self.outputs.items():
-            if info["name"] in names:
-                self.screens[info["name"]] = self.make_screen(oid)
+        self.screens = {i["name"]: {"output": oid, "scale": i["scale"], "gid": i["gid"], "size": None, "arrow": None}
+                        for oid, i in self.outputs.items() if i["name"] in names}
         if len(self.screens) != len(set(names)):
             raise Refused("Could not find every screen for the orange sign.")
+        self.here = None                                  # the screen with the edge
+        self.edge = self.arrow = None                     # layers that exist now
+        self.busy, self.busy_until, self.arrow_until = False, 0, 0
+        self.spot = self.path = None
+        self.go(names[0])
         end = time.monotonic() + 5
-        while not all(s["ready"] and s["ring_ready"] for s in self.screens.values()):
+        while not self.edge["shown"]:
             if time.monotonic() > end:
                 raise Refused("KDE did not show the orange sign in time.")
             self.pump(0.2)
@@ -343,8 +351,12 @@ class Overlay:
             n = self.uint(data, 4)
             pad = n + (-n % 4)
             self.globals.append((self.uint(data), data[8:8 + n - 1].decode(), self.uint(data, 8 + pad)))
+        elif op == 1 and self.uint(data) in [s["gid"] for s in getattr(self, "screens", {}).values()]:
+            raise Refused("A screen was disconnected.")
 
     def on_output(self, info, op, data):
+        if op == 3:
+            info["scale"] = max(1, self.uint(data))
         if op == 4:
             info["name"] = data[4:4 + self.uint(data) - 1].decode()
 
@@ -389,92 +401,130 @@ class Overlay:
         last = len(rows) - 1
         return b"".join(rows[min(y, h - 1 - y, last)] for y in range(h))
 
-    def ring_picture(self, size, clicked):
-        c, out = (size - 1) / 2, bytearray()
-        for y in range(size):
-            for x in range(size):
-                d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
-                ring = max(0.0, 1 - abs(d - 25) / (5.5 if clicked else 3.5))
-                glow = max(0.0, 1 - d / c) * (0.50 if clicked else 0.32)
-                out += self.pixel(min(0.95, max(ring * 0.95, glow)))
-        return bytes(out)
+    def arrow_picture(self, scale):
+        """A normal mouse arrow, but orange."""
+        from PIL import Image, ImageDraw
+        n, fine = self.ARROW * scale, 4                   # drawn 4 times larger, so that the edges become smooth
+        k = scale * fine
+        shape = [(0, 0), (0, 23), (5.4, 18), (9.2, 26.4), (13.4, 24.6), (9.7, 16.4), (17, 16.4)]
+        body = [((self.TIP + x) * k, (self.TIP + y) * k) for x, y in shape]
+        img = Image.new("RGBA", (n * fine, n * fine), (255, 122, 24, 0))
+        draw = ImageDraw.Draw(img)
+        for color, width in (((40, 16, 0, 255), 4.4), ((255, 255, 255, 255), 2.6)):       # dark line, white line, orange inside
+            draw.line(body + body[:2], fill=color, width=round(width * k), joint="curve")
+        draw.polygon(body, fill=(*self.ORANGE, 255))
+        img = img.convert("RGBa").resize((n, n), Image.BOX)                                # premultiplied, as Wayland wants it
+        r, g, b, a = img.split()
+        return Image.merge("RGBA", (b, g, r, a) if sys.byteorder == "little" else (a, r, g, b)).tobytes()
 
-    # -- surfaces --
-    def surface(self, output, width, height, anchor, on_configure):
+    # -- layers --
+    def layer(self, s, width, height, anchor, on_size):
+        """A new layer on screen s. on_size runs when KDE has given it a size; only then may a picture be shown."""
         surf, region = self.new(), self.new()
         self.send(self.compositor, 0, "u", surf)
         self.send(self.compositor, 1, "u", region)       # an empty region: every click passes through
         self.send(surf, 5, "u", region)
-        layer = self.new(lambda op, data: on_configure(op, data))
-        self.send(self.shell, 0, "uuuus", layer, surf, output, 3, "penguinhands")
-        self.send(layer, 0, "uu", width, height)
-        self.send(layer, 1, "u", anchor)
-        self.send(layer, 2, "i", -1)
-        self.send(layer, 4, "u", 0)                      # never takes the keyboard
-        self.send(surf, 6)
-        return surf, layer
+        self.send(region, 0)
+        made = {"surf": surf, "screen": s, "shown": False}
+
+        def configure(op, data):
+            if op == 1:
+                raise Refused("A screen was disconnected.")
+            self.send(made["layer"], 6, "u", self.uint(data))
+            on_size(self.uint(data, 4), self.uint(data, 8))
+            made["shown"] = True
+
+        made["layer"] = self.new(configure)
+        self.send(self.shell, 0, "uuuus", made["layer"], surf, s["output"], 3, "penguinhands")
+        self.send(made["layer"], 0, "uu", width, height)
+        self.send(made["layer"], 1, "u", anchor)
+        self.send(made["layer"], 2, "i", -1)
+        self.send(made["layer"], 4, "u", 0)              # never takes the keyboard
+        return made
+
+    def remove(self, made):
+        if made:
+            self.handlers.pop(made["layer"], None)
+            self.send(made["layer"], 7)
+            self.send(made["surf"], 0)
 
     def show(self, surf, buf, w, h):
         self.send(surf, 1, "uii", buf, 0, 0)
         self.send(surf, 9, "iiii", 0, 0, w, h)
         self.send(surf, 6)
 
-    def make_screen(self, output):
-        s = {"ready": False, "ring_ready": False, "busy_until": 0, "ring_until": 0, "busy": False, "ring": "off"}
-        n = self.RING
+    def go(self, name):
+        """The edge (and the arrow) leave the old screen and belong to this one."""
+        if name == self.here:
+            return
+        self.remove(self.edge)
+        self.hide_arrow()
+        self.here, s = name, self.screens[name]
 
-        def edge_configure(op, data):
-            if op == 1:
-                raise Refused("A screen was disconnected.")
-            self.send(s["edge_layer"], 6, "u", self.uint(data))
-            w, h = self.uint(data, 4), self.uint(data, 8)
-            if s.get("size") != (w, h):
+        def on_size(w, h):
+            if s["size"] != (w, h):
                 s["size"] = (w, h)
-                s["calm_buf"] = self.buffer(self.edge_picture(w, h, self.CALM, self.TINT), w, h)
-                s["busy_buf"] = self.buffer(self.edge_picture(w, h, self.BUSY, self.TINT_BUSY), w, h)
-            self.show(s["edge"], s["busy_buf"] if s["busy"] else s["calm_buf"], w, h)
-            s["ready"] = True
+                s["calm"] = self.buffer(self.edge_picture(w, h, self.CALM, self.TINT), w, h)
+                s["bright"] = self.buffer(self.edge_picture(w, h, self.BUSY, self.TINT_BUSY), w, h)
+            self.show(self.edge["surf"], s["bright" if self.busy else "calm"], w, h)
+        self.edge = self.layer(s, 0, 0, 15, on_size)
+        self.send(self.edge["surf"], 6)
 
-        def ring_configure(op, data):
-            if op == 1:
-                raise Refused("A screen was disconnected.")
-            self.send(s["ring_layer"], 6, "u", self.uint(data))
-            if not s["ring_ready"]:
-                s["ring_bufs"] = {"off": self.buffer(bytes(n * n * 4), n, n),
-                                  "move": self.buffer(self.ring_picture(n, False), n, n),
-                                  "click": self.buffer(self.ring_picture(n, True), n, n)}
-                s["ring_ready"] = True
-            self.show(s["ring_surf"], s["ring_bufs"][s["ring"]], n, n)
+    def show_edge(self, busy):
+        if busy != self.busy:
+            self.busy, s = busy, self.edge["screen"]
+            if self.edge["shown"]:
+                self.show(self.edge["surf"], s["bright" if busy else "calm"], *s["size"])
 
-        s["edge"], s["edge_layer"] = self.surface(output, 0, 0, 15, edge_configure)
-        s["ring_surf"], s["ring_layer"] = self.surface(output, n, n, 1 | 4, ring_configure)
-        return s
+    def hide_arrow(self):
+        self.remove(self.arrow)
+        self.arrow = self.path = self.spot = None
+
+    def place_arrow(self, x, y):
+        self.spot = (x, y)
+        self.send(self.arrow["layer"], 3, "iiii", round(y) - self.TIP, 0, 0, round(x) - self.TIP)
+
+    def point(self, x, y):
+        """Show the arrow here. If it is already on this screen, it glides over."""
+        s = self.screens[self.here]
+        n = self.ARROW * s["scale"]
+        s["arrow"] = s["arrow"] or self.buffer(self.arrow_picture(s["scale"]), n, n)
+        if not self.arrow:
+            self.arrow = self.layer(s, self.ARROW, self.ARROW, 1 | 4, lambda w, h: self.show(self.arrow["surf"], s["arrow"], n, n))
+            self.send(self.arrow["surf"], 8, "i", s["scale"])
+            self.place_arrow(x, y)
+            self.send(self.arrow["surf"], 6)
+        elif (self.path[1] if self.path else self.spot) != (x, y):
+            self.path = (self.spot, (x, y), time.monotonic())
 
     def event(self, kind, name, x=None, y=None):
         """kind is look, move, click or type."""
-        s, now = self.screens.get(name), time.monotonic()
-        if not s:
+        if name not in self.screens:
             return
-        s["busy_until"] = now + self.HOLD
-        if not s["busy"]:
-            s["busy"] = True
-            self.show(s["edge"], s["busy_buf"], *s["size"])
-        if x is not None:
-            half = self.RING // 2
-            self.send(s["ring_layer"], 3, "iiii", round(y) - half, 0, 0, round(x) - half)
+        now = time.monotonic()
+        self.busy_until = now + self.HOLD
+        self.go(name)
+        self.show_edge(True)
         if kind in ("move", "click"):
-            s["ring"], s["ring_until"] = kind, now + self.HOLD
-            self.show(s["ring_surf"], s["ring_bufs"][kind], self.RING, self.RING)
+            self.point(x, y)
+            self.arrow_until = now + self.STAY
+        elif kind == "type" and self.arrow:
+            self.arrow_until = now + self.STAY
 
     def tick(self):
         now = time.monotonic()
-        for s in self.screens.values():
-            if s["busy"] and now > s["busy_until"]:
-                s["busy"] = False
-                self.show(s["edge"], s["calm_buf"], *s["size"])
-            if s["ring"] != "off" and now > s["ring_until"]:
-                s["ring"] = "off"
-                self.show(s["ring_surf"], s["ring_bufs"]["off"], self.RING, self.RING)
+        if self.path:
+            (x0, y0), (x1, y1), begin = self.path
+            t = min(1, (now - begin) / self.GLIDE)
+            e = t * t * (3 - 2 * t)                       # starts and stops softly
+            self.place_arrow(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e)
+            self.send(self.arrow["surf"], 6)
+            if t == 1:
+                self.path = None
+        if self.busy and now > self.busy_until:
+            self.show_edge(False)
+        if self.arrow and now > self.arrow_until:
+            self.hide_arrow()
 
 
 def cmd_sign(args):
@@ -488,7 +538,7 @@ def cmd_sign(args):
     print(json.dumps({"ready": True}), flush=True)
     fd, pending = sys.stdin.fileno(), b""
     while True:
-        ready = select.select([fd, overlay.sock], [], [], 0.1)[0]
+        ready = select.select([fd, overlay.sock], [], [], 0.008 if overlay.path else 0.1)[0]
         if fd in ready:
             data = os.read(fd, 65536)
             if not data:
@@ -502,7 +552,7 @@ def cmd_sign(args):
 
 
 class Sign:
-    """Starts the on-screen sign and tells it what Claude is doing."""
+    """Starts the on-screen sign and tells it what Claude is doing. The first name gets the edge at the start."""
     def __init__(self, names):
         import select
         self.proc = subprocess.Popen([sys.executable, os.path.abspath(__file__), "sign", *names],
@@ -547,6 +597,20 @@ def plasma_version():
     return tuple(map(int, found.groups())) if found else (0,)
 
 
+POINTER_XML = """<node><interface name="org.penguinhands.Pointer"><method name="At"><arg type="s" direction="in"/></method></interface></node>"""
+POINTER_SCRIPT = """callDBus("%s", "/penguinhands", "org.penguinhands.Pointer", "At", workspace.cursorPos.x + " " + workspace.cursorPos.y);"""
+
+
+def focus_follows_mouse():
+    """With this KDE setting, giving the pointer back would also take the keyboard away from Claude's window."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".config/kwinrc")) as f:
+            found = re.search(r"^FocusPolicy=(\w+)", f.read(), re.M)
+        return bool(found) and found[1] != "ClickToFocus"
+    except OSError:
+        return False
+
+
 class Portal:
     def __init__(self):
         from gi.repository import Gio, GLib
@@ -562,6 +626,7 @@ class Portal:
         self.where = None
         self.count = 0
         self.notch = None
+        self.at = []
 
     def call(self, iface, method, sig, args, timeout=15000):
         try:
@@ -616,7 +681,7 @@ class Portal:
             self.session = "view only"
             self.screens = [{**o, "shot": None} for o in sorted(outputs, key=lambda o: (o["x"], o["y"]))]
             try:
-                self.sign = Sign([o["name"] for o in self.screens])
+                self.sign = Sign(self.names())
             except BaseException:
                 self.stop("start failed")
                 raise
@@ -658,7 +723,7 @@ class Portal:
                 raise Refused("No screen was chosen in KDE's permission window.")
             require_enabled()
             self.screens = sorted(screens, key=lambda x: (x["x"], x["y"]))
-            self.sign = Sign([x["name"] for x in self.screens])
+            self.sign = Sign(self.names())
         except BaseException:
             self.stop("start failed")
             raise
@@ -696,24 +761,105 @@ class Portal:
             raise Refused(f"Unknown screen {number}. Available: 1 to {len(self.screens)}.")
         return self.screens[number - 1]
 
-    def move_logical(self, screen, x, y):
-        self.guard()
+    # -- the pointer: KDE has only one, so Claude borrows it and gives it back --
+    def user_pointer(self):
+        """Where the pointer is now, as a place on the whole desktop, or None if KWin does not say."""
+        if self.at is None:                              # did not work before
+            return None
+        try:
+            if not self.at:
+                info = self.Gio.DBusNodeInfo.new_for_xml(POINTER_XML).interfaces[0]
+                self.bus.register_object("/penguinhands", info, self.on_pointer, None, None)
+                self.at = [None]
+            self.at[0] = None
+            script = KWinScript(f"penguinhands-pointer-{os.getpid()}", POINTER_SCRIPT % self.bus.get_unique_name())
+            try:
+                end = time.monotonic() + 1
+                while self.at[0] is None:
+                    if time.monotonic() > end:
+                        raise OSError("KWin did not answer")
+                    if not self.ctx.iteration(False):
+                        time.sleep(0.002)
+            finally:
+                script.close()
+            return self.at[0]
+        except Exception as e:
+            log("the pointer cannot be given back", reason=f"{type(e).__name__}: {e}")
+            self.at = None
+
+    def on_pointer(self, bus, sender, path, iface, method, args, call):
+        try:
+            x, y = map(float, args.unpack()[0].split())
+            self.at[0] = (x, y)
+        except (ValueError, TypeError, IndexError):
+            pass
+        call.return_value(None)
+
+    def resting_pointer(self):
+        """Wait for a moment in which the user does not move the mouse, but not for long."""
+        end, last = time.monotonic() + 1.5, self.user_pointer()
+        while last and time.monotonic() < end:
+            time.sleep(0.06)
+            now = self.user_pointer()
+            if now == last:
+                break
+            last = now
+        return last
+
+    def on_screen(self, place):
+        return next((s for s in self.screens if place and s["x"] <= place[0] < s["x"] + s["w"]
+                     and s["y"] <= place[1] < s["y"] + s["h"]), None)
+
+    def names(self):
+        """All screens for the sign. First the one with the user's mouse: that is where Allow was clicked."""
+        first = self.on_screen(self.user_pointer()) or self.screens[0]
+        return [first["name"]] + [s["name"] for s in self.screens if s is not first]
+
+    def motion(self, screen, x, y):
         self.call(RD, "NotifyPointerMotionAbsolute", "(oa{sv}udd)",
                   (self.session, {}, screen["node"], float(x), float(y)))
-        self.where = (screen["name"], float(x), float(y))
-        self.tell("move")
 
-    def tell(self, kind):
-        if self.sign and self.where:
-            self.sign.tell(kind, *self.where)
+    def arrive(self, screen, x, y):
+        """Nothing is clicked before the pointer is really there. A full-screen game, for example, can hold it."""
+        for _ in range(4):
+            self.motion(screen, x, y)
+            now = self.user_pointer()
+            if not now or max(abs(now[0] - screen["x"] - x), abs(now[1] - screen["y"] - y)) <= 4:
+                return
+            time.sleep(0.05)
+        raise Refused("Nothing was clicked: the mouse pointer did not get there. Another program, such as a full-screen game, "
+                      "is holding it, or the user is moving it. Tell the user, and do not try again before they say so.")
 
-    def move(self, screen, x, y):
+    @contextlib.contextmanager
+    def borrow(self, screen, x, y, stay=False):
+        """Claude's arrow goes there first. Then the real pointer jumps there for the action and back again."""
         if not screen["shot"]:
             raise Refused("Take a screenshot of this screen first, then use its coordinates.")
         w, h = screen["shot"]
         if not all(type(v) in (int, float) for v in (x, y)) or not (0 <= x < w and 0 <= y < h):
             raise Refused(f"Those coordinates are outside the last screenshot ({w}x{h}).")
-        self.move_logical(screen, x * screen["w"] / w, y * screen["h"] / h)
+        self.guard()
+        x, y = x * screen["w"] / w, y * screen["h"] / h
+        self.where = (screen["name"], x, y)
+        self.tell("move")
+        time.sleep(Overlay.GLIDE + 0.03)
+        before = None if stay or focus_follows_mouse() else self.resting_pointer()
+        self.guard()
+        try:
+            self.arrive(screen, x, y)
+            yield lambda: self.motion(screen, x, y)
+        finally:
+            home = self.on_screen(before)
+            if home and self.session:
+                time.sleep(0.03)
+                try:
+                    self.motion(home, before[0] - home["x"], before[1] - home["y"])
+                except Refused:
+                    pass
+
+    def tell(self, kind):
+        if self.sign and self.where:
+            self.sign.tell(kind, *self.where)
 
     def button(self, name, clicks=1):
         self.tell("click")
@@ -771,14 +917,15 @@ class Portal:
             if before:
                 self.clipboard("setClipboardContents", "(s)", (before,))
 
-    def scroll(self, steps):
+    def scroll(self, steps, again):
         """Up to Plasma 6.8, KDE passes one wheel step on as 1 unit, and programs need 10 units for a normal step.
         From 6.8.80 (6.9 beta) KDE converts the steps itself."""
         if self.notch is None:
             self.notch = 10 if (0,) < plasma_version() < (6, 8, 80) else 1
         for _ in range(abs(steps)):
             self.guard()
-            self.tell("type")
+            self.tell("move")
+            again()                                      # if the user moved the mouse meanwhile
             self.call(RD, "NotifyPointerAxisDiscrete", "(oa{sv}ui)",
                       (self.session, {}, 0, self.notch if steps > 0 else -self.notch))
             time.sleep(0.03)
@@ -933,23 +1080,23 @@ ON_TOP = """(function () { const pid = %d;
   workspace.windowList().forEach(top); workspace.windowAdded.connect(top); })();"""
 
 
-class OnTop:
-    """Wayland ignores a program's own wish to stay on top, so one click elsewhere would bury the question. KWin does it instead.
-    If this fails, the window still appears, only without staying on top."""
-    def __init__(self, pid):
-        self.name, self.file = f"penguinhands-window-{pid}", os.path.join(STATE, f"on-top-{pid}.js")
+class KWinScript:
+    """Loads a small script into KDE's window manager and takes it out again."""
+    def __init__(self, name, code):
+        from gi.repository import Gio, GLib
+        self.name, self.file = name, os.path.join(STATE, name + ".js")
+        self.GLib, self.bus = GLib, Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        ensure_state()
+        with open(self.file, "w") as f:
+            f.write(code)
         try:
-            from gi.repository import Gio, GLib
-            self.GLib, self.bus = GLib, Gio.bus_get_sync(Gio.BusType.SESSION, None)
-            ensure_state()
-            with open(self.file, "w") as f:
-                f.write(ON_TOP % pid)
             number = self.call("/Scripting", "org.kde.kwin.Scripting", "loadScript", "(ss)", (self.file, self.name))
             if number < 0:
                 raise OSError("KWin did not load it")
             self.call(f"/Scripting/Script{number}", "org.kde.kwin.Script", "run")
-        except Exception as e:
-            log("window not kept on top", reason=f"{type(e).__name__}: {e}")
+        except Exception:
+            self.close()
+            raise
 
     def call(self, path, iface, method, sig=None, args=None):
         answer = self.bus.call_sync("org.kde.KWin", path, iface, method, self.GLib.Variant(sig, args) if sig else None, None, 0, 2000, None)
@@ -964,6 +1111,21 @@ class OnTop:
             os.remove(self.file)
         except OSError:
             pass
+
+
+class OnTop:
+    """Wayland ignores a program's own wish to stay on top, so one click elsewhere would bury the question. KWin does it instead.
+    If this fails, the window still appears, only without staying on top."""
+    def __init__(self, pid):
+        self.script = None
+        try:
+            self.script = KWinScript(f"penguinhands-window-{pid}", ON_TOP % pid)
+        except Exception as e:
+            log("window not kept on top", reason=f"{type(e).__name__}: {e}")
+
+    def close(self):
+        if self.script:
+            self.script.close()
 
 
 ANSWER_TIME = 30          # seconds; no answer means no
@@ -1927,7 +2089,9 @@ TOOLS = [
          ["command", "reason"]),
     tool("screenshot", "Take a picture of one screen. Use its pixel coordinates in the other tools.", {"screen": SCREEN}, ["screen"]),
     tool("click", "Click at a point in the last screenshot of a screen." + WARN,
-         {"screen": SCREEN, **XY, "button": {"type": "string", "enum": list(BUTTONS)}, "double": {"type": "boolean"}, **LOOK}, ["screen", "x", "y"]),
+         {"screen": SCREEN, **XY, "button": {"type": "string", "enum": list(BUTTONS)}, "double": {"type": "boolean"},
+          "stay": {"type": "boolean", "description": "true: the user's own mouse pointer stays there after the click instead of going back. "
+                   "Only for menus that close when the mouse leaves them"}, **LOOK}, ["screen", "x", "y"]),
     tool("type_text", "Click a text field, then insert one line of text there with Ctrl+V. Does not work in terminal windows." + WARN,
          {"screen": SCREEN, **XY, "text": {"type": "string", "maxLength": MAX_TEXT}, **LOOK}, ["screen", "x", "y", "text"]),
     tool("press_key", "Press a key or shortcut such as enter, ctrl+s or alt+f4. Give screen, x and y to click the right window "
@@ -2190,14 +2354,14 @@ class Server:
                 raise Refused("Unknown mouse button.")
             s = p.screen(a["screen"])
             log(name, screen=s["name"], x=a["x"], y=a["y"], button=btn, double=double)
-            p.move(s, a["x"], a["y"])
-            p.button(btn, 2 if double else 1)
+            with p.borrow(s, a["x"], a["y"], a.get("stay", False)):
+                p.button(btn, 2 if double else 1)
         elif name == "type_text":
             check_text(a["text"])
             s = p.screen(a["screen"])
             log(name, screen=s["name"], x=a["x"], y=a["y"], characters=len(a["text"]))
-            p.move(s, a["x"], a["y"])
-            p.button("left")
+            with p.borrow(s, a["x"], a["y"]):
+                p.button("left")
             time.sleep(0.2)
             p.paste(a["text"])
         elif name == "press_key":
@@ -2207,8 +2371,8 @@ class Server:
                 raise Refused("Give screen, x and y together, or none of them.")
             log(name, key=a["key"], **{k: a[k] for k in sorted(where)})
             if where:
-                p.move(p.screen(a["screen"]), a["x"], a["y"])
-                p.button("left")
+                with p.borrow(p.screen(a["screen"]), a["x"], a["y"]):
+                    p.button("left")
                 time.sleep(0.2)
             p.tell("type")
             p.press(code, mods)
@@ -2217,8 +2381,8 @@ class Server:
                 raise Refused("Steps must be a whole number from -20 to 20.")
             s = p.screen(a["screen"])
             log(name, screen=s["name"], x=a["x"], y=a["y"], steps=a["steps"])
-            p.move(s, a["x"], a["y"])
-            p.scroll(a["steps"])
+            with p.borrow(s, a["x"], a["y"]) as again:
+                p.scroll(a["steps"], again)
         p.last_input = time.monotonic()
         if not a.get("look"):
             return "Done. Take a screenshot to check the result."
