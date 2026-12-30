@@ -43,7 +43,8 @@ The text check is also strict in the other direction: a harmless command that me
 - **A replaced link** (for example `~/.bashrc` that points to a dotfiles folder) is put back right after the command, not prevented during it.
 - **An edge that is always visible.** The orange edge shows where Claude is active now, not that a session is open. It is not shown over full-screen programs.
 - **What is on your screen.** With the screen on, Claude sees everything visible, including messages. Close what it should not see.
-- **Programs with mouse and keyboard.** With "View, mouse and keyboard", Claude can use any open program, for example a file manager or a terminal window. The red question belongs to the terminal tool only and does **not** appear for a deletion made with the mouse.
+- **Programs with mouse and keyboard.** With "View, mouse and keyboard", Claude can use any open program, for example a file manager or a terminal window. The red question belongs to the terminal tool only and does **not** appear for a deletion made with the mouse. Claude can also drag files with the mouse, which can move them.
+- **Games.** With `game_mouse`, nobody can check where the game's own pointer is before a click. Claude is told to look at a picture first.
 - **What Claude sees goes to Anthropic** through the Claude app, as with everything you send there.
 - **System files** can be read in all terminal modes, as any program of yours can read them.
 - **Other programs on your PC.** Penguin Hands does not defend against malware that already runs as your user.

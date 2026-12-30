@@ -39,7 +39,7 @@ If you don't open the door, nobody comes in. **No answer in 30 seconds means no.
 3. Do the same with this line. It checks that you got exactly the file that was tested, and then installs it:
 
    ```bash
-   echo "5cae474cdcc9e7819f81990101db310af1b8b2d68223ff784db65590a60b0ad2  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
+   echo "3e7c23c4d870724f00ef00fa946d294d469cf47e3abdea1cdb6669a329f93633  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
    ```
 
 4. Read what Konsole says:
@@ -121,6 +121,7 @@ Claude cannot do this. Only you can: start menu > **Penguin Hands**, tick **Clau
 - Read the **red** and **orange** windows before you click yes. [When to say no](WHEN-TO-SAY-NO.md) helps you decide.
 - If you are not sure, click **Don't allow** and ask Claude to explain.
 - Never type a password into the chat.
+- In online games, let Claude do nothing. Automatic play can get your account banned.
 
 ## If something does not work
 

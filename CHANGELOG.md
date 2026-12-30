@@ -1,6 +1,22 @@
 # Changelog
 
-## 0.9.5 (beta)
+## 0.9.6 (beta)
+
+**Claude can use games and 3D programs that draw their own mouse pointer, drag things, and hold keys.** This version also contains everything from 0.9.5, which was never released on its own.
+
+- **Games:** the new tool `game_mouse` moves the mouse by a distance instead of to a place. Menus of games such as Cyberpunk 2077 can be used that way. It does nothing when the mouse is on another screen.
+- **Drag:** `click` can hold the button and let go at a second place, for example to move a window or a slider.
+- **Hold:** `press_key` can hold a key for up to 10 seconds, `game_mouse` can hold a button.
+- **Keys:** the right Shift, Ctrl and Alt keys can be used.
+- **Safety:** whatever is held down is let go at once by the emergency button, by Stop in the chat and at the end of the session.
+- **Online games:** Claude is told never to play for you there. Automatic play can get your account banned.
+
+Tested on one PC (Nobara 44, KDE Plasma 6.8.4, NVIDIA, two monitors) in Cyberpunk 2077 with Proton, single player, full screen: the main menu with `game_mouse`, walking with a held key, the inventory, no orange edge over the game. On the desktop: dragging a window with `click`. While the game holds the mouse, `click` does nothing and says so. Known limit: the game speeds up long movements, so short ones with a look in between work best. Letting go at the emergency button and at Stop in the chat was tested with a simulated desktop, not in a real game. Dragging inside a game and other games were not tested.
+
+SHA-256 of `penguinhands.py` 0.9.6:
+`3e7c23c4d870724f00ef00fa946d294d469cf47e3abdea1cdb6669a329f93633`
+
+## 0.9.5 (beta, not released on its own)
 
 **The mouse stays visible in games, and the sandbox is closed towards the desktop.**
 
@@ -10,7 +26,7 @@
 - **Installation:** the guide checks the file's checksum before it installs. This finds a damaged or wrong download. It does not help if someone takes over the GitHub account.
 - **New page:** [when to say no](docs/WHEN-TO-SAY-NO.md).
 
-Tested on one PC (Nobara 44, KDE Plasma 6.8.4, kernel 7.3.8, two monitors) in Red Dead Redemption 2 with Proton, full screen: no edge over the game, KDE's screenshots with the pointer show the user's normal pointer in the main menu and in the pause menu, the game reacts to the mouse, the orange pointer goes away when the user moves the mouse, and nothing is clicked while the game holds the mouse. In Cyberpunk 2077, there was no edge either and the user could move and select normally with a session open, but that game does not follow Claude's mouse: it reads only the movement of a real mouse. Other games were not tested. The sandbox was tested with a real D-Bus on an abstract socket, and on this PC against KDE's own X11 socket.
+Tested on one PC (Nobara 44, KDE Plasma 6.8.4, kernel 7.3.8, two monitors) in Red Dead Redemption 2 with Proton, full screen: no edge over the game, KDE's screenshots with the pointer show the user's normal pointer in the main menu and in the pause menu, the game reacts to the mouse, the orange pointer goes away when the user moves the mouse, and nothing is clicked while the game holds the mouse. In Cyberpunk 2077, there was no edge either and the user could move and select normally with a session open, but that game ignored `click`; see `game_mouse` in 0.9.6. Other games were not tested. The sandbox was tested with a real D-Bus on an abstract socket, and on this PC against KDE's own X11 socket.
 
 SHA-256 of `penguinhands.py` 0.9.5:
 `5cae474cdcc9e7819f81990101db310af1b8b2d68223ff784db65590a60b0ad2`

@@ -40,7 +40,7 @@ class S:
 def alive(tag): return subprocess.run(["pgrep","-f",tag],capture_output=True).returncode==0
 s=S()
 print("protocol"); s.raw({"jsonrpc":"2.0","id":900,"method":"initialize","params":{}}); r=s.wait(900); ok("initialize",r and r["result"]["serverInfo"]["name"]=="penguinhands")
-s.raw({"jsonrpc":"2.0","id":901,"method":"tools/list"}); ok("9 tools",len(s.wait(901)["result"]["tools"])==9)
+s.raw({"jsonrpc":"2.0","id":901,"method":"tools/list"}); ok("10 tools",len(s.wait(901)["result"]["tools"])==10)
 s.raw({"jsonrpc":"2.0","id":902,"method":"nope"}); ok("unknown method",s.wait(902)["error"]["code"]==-32601)
 for name,a in [("run_command",{"command":"echo x"}),("screenshot",{"screen":1}),("run_admin",{"command":"id","reason":"x"}),("click",{"screen":1,"x":1,"y":1})]:
     ok(name+" refused before Allow",s.call(name,**a)[1])

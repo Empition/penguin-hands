@@ -6,7 +6,7 @@ You write in the Claude app what you want, in your own words. Claude can then do
 
 ## What's new
 
-**0.9.5:** the orange edge never lies over a full-screen game any more, where it could hide the mouse pointer. It also closes a gap in the sandbox, adds a checksum to the installation and has a new page: [when to say no](docs/WHEN-TO-SAY-NO.md). **Please update if you use "Terminal: Full" with chosen folders or with "Messages off".**
+**0.9.6:** Claude can now also use games and 3D programs that draw their own mouse pointer, drag things with the mouse, and hold a key down. The orange edge never lies over a full-screen game any more, where it could hide the mouse pointer. It also closes a gap in the sandbox, adds a checksum to the installation and has a new page: [when to say no](docs/WHEN-TO-SAY-NO.md). **Please update if you use "Terminal: Full" with chosen folders or with "Messages off".**
 
 **0.9.4:** your mouse pointer turns orange while Claude uses it. It stays where Claude left it, and it is normal again as soon as you move the mouse. To update, install again; your settings are kept.
 
@@ -63,7 +63,7 @@ You need all three:
 
 ```bash
 curl -fL -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
-echo "5cae474cdcc9e7819f81990101db310af1b8b2d68223ff784db65590a60b0ad2  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
+echo "3e7c23c4d870724f00ef00fa946d294d469cf47e3abdea1cdb6669a329f93633  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
 ```
 
 The second line first checks that you got exactly the file that was tested. If it does not match, nothing is installed: reload this page, because there may be a new version, and copy both lines again.
@@ -152,7 +152,7 @@ The program is installed as `~/.local/bin/penguinhands`.
 
 - KDE Plasma on Wayland only. No GNOME, no X11.
 - The screen tool cannot type into terminal windows.
-- Some games, for example Cyberpunk 2077, read only the movement of a real mouse. Claude cannot use the mouse there.
+- In games that draw their own pointer, Claude has to look after every movement, because games speed up long movements. So it is slow there. It is made for menus and settings, not for playing, and it must not be used in online games.
 - A full-screen program may cover the question window. You still get a sound and a notification, and no answer means no.
 - An image in the clipboard is lost when Claude types text. Text is put back.
 - Scrolling on Plasma 6.9 is prepared from KDE's source code, but not tested.
