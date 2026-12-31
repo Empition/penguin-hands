@@ -9,7 +9,7 @@
 - The orange edge no longer takes itself for a full-screen program.
 - 0.9.7 was not released.
 
-LIVE_TEST
+Tested on one PC (Nobara 44, KDE Plasma 6.8.4, NVIDIA, two monitors): on the desktop the orange pointer goes away by itself, and sooner when the user moves the mouse. In Kingdom Come: Deliverance II with Proton, full screen, main menu: no orange edge over the game, and the orange pointer is gone after about two seconds. The clash of KWin's script numbers was made on purpose on that PC, and all scripts ran. Other games and other versions of Plasma were not tested.
 
 SHA-256 of `penguinhands.py` 0.9.8:
 `65b3e80c5570b263145d372d59b32694303aeff91110de18c17a4e7ea656ab0d`
