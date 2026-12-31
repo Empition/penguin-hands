@@ -107,19 +107,31 @@ if hasattr(pcm,"OnTop"):
     calls=[]; src=[]; sp.loader.exec_module(pcm); pcm.STATE=tempfile.mkdtemp()
     class B:
         def call_sync(s,n,path,i,m,a,*r):
-            calls.append((path,m,a)); m=="loadScript" and src.append(open(a[0]).read()); return types.SimpleNamespace(unpack=lambda:{"loadScript":(4,),"run":(),"unloadScript":(True,)}[m])
+            calls.append((path,m,a)); m=="loadScript" and src.append(open(a[0]).read()); return types.SimpleNamespace(unpack=lambda:{"loadScript":(4,),"run":(),"unloadScript":(True,),"Introspect":('<node name="Script2"/>',)}[m])
     g=types.ModuleType("gi"); g.repository=types.ModuleType("gi.repository"); g.repository.GLib=types.SimpleNamespace(Variant=lambda s,a:a); g.repository.Gio=types.SimpleNamespace(BusType=types.SimpleNamespace(SESSION=1),bus_get_sync=lambda *a:B())
     old={k:sys.modules.get(k) for k in ("gi","gi.repository")}; sys.modules.update({"gi":g,"gi.repository":g.repository}); pcm.call_user=lambda x:None
     real=subprocess.Popen; pcm.subprocess=type("x",(),{**vars(subprocess),"Popen":lambda a,**k: real(["sleep","30"],**k)})
     try: pcm.ask_window("confirm",{},lambda:False,timeout=1)
     except pcm.Refused: pass
-    ok("rule loaded, started and removed again",[c[1] for c in calls]==["loadScript","run","unloadScript"] and calls[1][0]=="/Scripting/Script4" and not os.listdir(pcm.STATE),(calls,os.listdir(pcm.STATE)))
+    ok("rule loaded, started and removed again",[c[1] for c in calls]==["Introspect","loadScript","run","unloadScript"] and calls[2][0]=="/Scripting/Script4" and not os.listdir(pcm.STATE),(calls,os.listdir(pcm.STATE)))
     js="const W=(p)=>({pid:p});let f;const a=[W(1),W(77)];const workspace={windowList:()=>a,windowAdded:{connect:x=>f=x}};"+pcm.ON_TOP%77+"const n=W(77),o=W(5);f(n);f(o);console.log([a[0].keepAbove,a[1].keepAbove,n.keepAbove,o.keepAbove].join())"
     ok("rule touches only the question window",subprocess.run(["node","-e",js],capture_output=True,text=True).stdout.strip()==",true,true,",subprocess.run(["node","-e",js],capture_output=True,text=True))
     g.repository.Gio.bus_get_sync=lambda *a:1/0
     try: pcm.ask_window("confirm",{},lambda:False,timeout=1); x=""
     except pcm.Refused as e: x=str(e)
     ok("without KWin the window still works","did not answer" in x,x)
+    class K:                                           # KWin counts its scripts, seen on Plasma 6.8.4: a number can be given out twice
+        def __init__(s,names): s.list=[]; s.paths={}; s.ran=[]; [s.do("loadScript",("",n)) for n in names]
+        def do(s,m,a=None,path=""):
+            if m=="loadScript": k=len(s.list); s.list.append(a[1]); s.paths.setdefault(k,a[1]); return (k,)
+            if m=="unloadScript": s.list.remove(a[0]); s.paths={k:v for k,v in s.paths.items() if v!=a[0]}; return (True,)
+            if m=="Introspect": return ("".join(f'<node name="Script{k}"/>' for k in s.paths),)
+            s.ran.append(s.paths[int(path.split("Script")[-1])]); return ()
+        def call_sync(s,n,path,i,m,a,*r): return types.SimpleNamespace(unpack=lambda v=s.do(m,a,path):v)
+    for gone in ([],["a"],["a","b"],["b","c","d"]):
+        kw=K("abcdef"); [kw.do("unloadScript",(n,)) for n in gone]; g.repository.Gio.bus_get_sync=lambda *a:kw; left=list(kw.list)
+        one=pcm.KWinScript("one","1"); two=pcm.KWinScript("two","2"); ok(f"KWin's numbers, {len(gone)} earlier scripts gone: ours really run",kw.ran==["one","two"],kw.ran)
+        one.close(); three=pcm.KWinScript("three","3"); two.close(); three.close(); ok("and again after one of ours is gone, nothing is left behind",kw.ran[-1]=="three" and kw.list==left and not os.listdir(pcm.STATE),(kw.ran,kw.list,os.listdir(pcm.STATE)))
     for k,v in old.items(): sys.modules.pop(k) if v is None else sys.modules.__setitem__(k,v)
 print("closing")
 for how in ("eof","term"):

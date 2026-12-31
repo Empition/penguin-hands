@@ -614,7 +614,7 @@ class Watch:
 
     def full_screens(self):
         try:
-            self.full = KWinScript(f"penguinhands-full-{os.getpid()}", FULL_SCRIPT % self.connect())
+            self.full = KWinScript(f"penguinhands-full-{os.getpid()}", FULL_SCRIPT % (os.getpid(), self.connect()))
         except Exception as e:                               # the edge then also shows over full-screen programs, as before 0.9.5
             log("cannot see which programs are full screen", reason=f"{type(e).__name__}: {e}")
 
@@ -733,7 +733,7 @@ if (Math.abs(workspace.cursorPos.x - (%s)) > 1 || Math.abs(workspace.cursorPos.y
 FULL_SCRIPT = """
 let last = null;
 function covers(w) {
-    if (!w || w.deleted || w.minimized || !w.normalWindow || !w.output) return false;
+    if (!w || w.deleted || w.minimized || !w.normalWindow || !w.output || w.pid === %d) return false;     // not our own edge
     if (w.desktops.length && !w.desktops.includes(workspace.currentDesktop)) return false;
     if (w.fullScreen) return true;
     const a = w.frameGeometry, b = w.output.geometry;      // or it covers the whole screen without saying so, as some games do
@@ -1366,13 +1366,39 @@ class KWinScript:
         with open(self.file, "w") as f:
             f.write(code)
         try:
-            number = self.call("/Scripting", "org.kde.kwin.Scripting", "loadScript", "(ss)", (self.file, self.name))
-            if number < 0:
-                raise OSError("KWin did not load it")
-            self.call(f"/Scripting/Script{number}", "org.kde.kwin.Script", "run")
+            self.call(f"/Scripting/Script{self.load()}", "org.kde.kwin.Script", "run")
         except Exception:
             self.close()
             raise
+
+    def load(self):
+        """KWin numbers its scripts by counting them. When an earlier one has been taken out, a new one can get a number that is still in
+        use, and "run" then reaches the other script: ours would never start. An empty script moves the count on, until the number is free."""
+        fill, spare = self.file[:-3] + "-fill.js", []
+        try:
+            for n in range(50):
+                used = self.numbers()
+                number = self.call("/Scripting", "org.kde.kwin.Scripting", "loadScript", "(ss)", (self.file, self.name))
+                if number < 0:
+                    raise OSError("KWin did not load it")
+                if number not in used:
+                    return number
+                self.call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "(s)", (self.name,))
+                if not spare:
+                    with open(fill, "w") as f:
+                        f.write("// empty\n")
+                spare.append(f"{self.name}-fill-{n}")
+                self.call("/Scripting", "org.kde.kwin.Scripting", "loadScript", "(ss)", (fill, spare[-1]))
+            raise OSError("KWin has no free number")
+        finally:
+            for name in spare:
+                self.call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "(s)", (name,))
+            if spare:
+                os.remove(fill)
+
+    def numbers(self):
+        tree = self.call("/Scripting", "org.freedesktop.DBus.Introspectable", "Introspect")
+        return {int(n) for n in re.findall(r'<node name="Script(\d+)"', tree or "")}
 
     def call(self, path, iface, method, sig=None, args=None):
         answer = self.bus.call_sync("org.kde.KWin", path, iface, method, self.GLib.Variant(sig, args) if sig else None, None, 0, 2000, None)

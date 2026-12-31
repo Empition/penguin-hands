@@ -4,14 +4,15 @@
 
 **The orange pointer no longer stays on the screen.**
 
-- The orange pointer went away only when the normal pointer moved. A full-screen game can hold the pointer, so that it never moves, and a click without a movement was not noticed either: the orange pointer stayed there, also over the game.
-- Now it also goes away by itself: 5 seconds after Claude has let go of the mouse, over a full-screen program after 1.5 seconds. Moving the mouse still removes it at once.
+- **Cause:** KDE's window manager numbers small scripts by counting them. When an earlier script has been taken out, a new one can get a number that is still in use, and then it never starts. So Penguin Hands sometimes was not told that you had moved the mouse, or that a game was in full screen: the orange pointer stayed, and the orange edge lay over the game. Now it makes sure that its script has a number of its own.
+- The orange pointer also goes away by itself now, because a game can hold the mouse, so that it never moves: 5 seconds after Claude has let go of the mouse, over a full-screen program after 1.5 seconds. Moving the mouse still removes it at once.
+- The orange edge no longer takes itself for a full-screen program.
 - 0.9.7 was not released.
 
 LIVE_TEST
 
 SHA-256 of `penguinhands.py` 0.9.8:
-`85876cb74f968ea7e7c9424f6dbf0c05ce5889dcd28f4b71cc206e6a4a02abfa`
+`65b3e80c5570b263145d372d59b32694303aeff91110de18c17a4e7ea656ab0d`
 
 ## 0.9.6 (beta)
 

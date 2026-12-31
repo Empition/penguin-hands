@@ -6,7 +6,7 @@ You write in the Claude app what you want, in your own words. Claude can then do
 
 ## What's new
 
-**0.9.8:** the orange pointer now goes away by itself a few seconds after Claude has used the mouse. Before, it could stay on the screen in a full-screen game, or when you clicked without moving the mouse. (0.9.7 was not released.)
+**0.9.8:** the orange pointer now goes away by itself a few seconds after Claude has used the mouse. Before, it could stay on the screen, and the orange edge could lie over a full-screen game. (0.9.7 was not released.)
 
 **0.9.6:** Claude can now also use games and 3D programs that draw their own mouse pointer, drag things with the mouse, and hold a key down. The orange edge never lies over a full-screen game any more, where it could hide the mouse pointer. It also closes a gap in the sandbox, adds a checksum to the installation and has a new page: [when to say no](docs/WHEN-TO-SAY-NO.md). **Please update if you use "Terminal: Full" with chosen folders or with "Messages off".**
 
@@ -65,7 +65,7 @@ You need all three:
 
 ```bash
 curl -fL -o ~/penguinhands.py https://raw.githubusercontent.com/Empition/penguin-hands/main/penguinhands.py
-echo "85876cb74f968ea7e7c9424f6dbf0c05ce5889dcd28f4b71cc206e6a4a02abfa  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
+echo "65b3e80c5570b263145d372d59b32694303aeff91110de18c17a4e7ea656ab0d  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
 ```
 
 The second line first checks that you got exactly the file that was tested. If it does not match, nothing is installed: reload this page, because there may be a new version, and copy both lines again.
