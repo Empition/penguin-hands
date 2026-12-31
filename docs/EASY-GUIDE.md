@@ -39,7 +39,7 @@ If you don't open the door, nobody comes in. **No answer in 30 seconds means no.
 3. Do the same with this line. It checks that you got exactly the file that was tested, and then installs it:
 
    ```bash
-   echo "3e7c23c4d870724f00ef00fa946d294d469cf47e3abdea1cdb6669a329f93633  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
+   echo "85876cb74f968ea7e7c9424f6dbf0c05ce5889dcd28f4b71cc206e6a4a02abfa  $HOME/penguinhands.py" | sha256sum -c && python3 ~/penguinhands.py install
    ```
 
 4. Read what Konsole says:

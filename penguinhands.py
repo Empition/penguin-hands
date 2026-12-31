@@ -20,14 +20,14 @@ How it works:
   * Administrator commands need your password every time, typed in the system's own window.
   * The screen Claude is working on has an orange edge, the others have none.
   * There is one mouse and one keyboard, and you share them. While Claude uses the mouse, the pointer is orange.
-    It stays where Claude left it, and it is yours and normal again as soon as you move the mouse.
+    It is yours and normal again as soon as you move the mouse, or by itself a few seconds after Claude has let go of it.
   * The emergency stop also ends background jobs that Claude started. Desktop programs started with "setsid -f" stay open.
   * It opens no network ports and sends nothing anywhere by itself. What Claude sees goes to the Claude app.
 """
 import base64, contextlib, fcntl, glob, io, json, math, os, queue, re, select, shlex, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 from shutil import which
 
-VERSION = "0.9.6"
+VERSION = "0.9.8"
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                      "penguinhands")
@@ -247,6 +247,7 @@ class Overlay:
     TINT, TINT_BUSY = 0.025, 0.05
     HOLD = 2.5                # seconds that the edge stays bright after an action
     IDLE = 8                  # seconds after that until the edge goes away
+    STAY, STAY_FULL = 5, 1.5  # seconds that the arrow stays after an action, on the desktop and over a full-screen program
     ARROW, TIP = 36, 4        # size of the arrow's picture, and where its tip is in it
     GLIDE = 0.22              # seconds that the arrow needs to reach the next place
 
@@ -285,7 +286,7 @@ class Overlay:
         self.edge = self.arrow = None                     # layers that exist now
         self.covered = set()                              # screens with a full-screen program
         self.busy, self.busy_until = False, time.monotonic()
-        self.spot = self.path = None
+        self.spot = self.path = self.rested = None        # rested: since when Claude has let go of the mouse
         self.go(names[0])
         end = time.monotonic() + 5
         while not self.edge["shown"]:
@@ -485,6 +486,14 @@ class Overlay:
         if self.here in self.covered:
             self.rest()
 
+    def arrow_over(self):
+        """The arrow has stood here long enough. Usually it goes away as soon as the user moves the mouse. But a game can hold the pointer,
+        so that it never moves, and a click without a movement is not seen at all."""
+        if not self.arrow or self.rested is None:
+            return False
+        full = any(self.arrow["screen"] is self.screens.get(n) for n in self.covered)
+        return time.monotonic() - self.rested > (self.STAY_FULL if full else self.STAY)
+
     def show_edge(self, busy):
         if self.edge and busy != self.busy:
             self.busy, s = busy, self.edge["screen"]
@@ -493,7 +502,7 @@ class Overlay:
 
     def hide_arrow(self):
         self.remove(self.arrow)
-        self.arrow = self.path = self.spot = None
+        self.arrow = self.path = self.spot = self.rested = None
 
     def place_arrow(self, x, y):
         self.spot = (x, y)
@@ -515,7 +524,7 @@ class Overlay:
             self.path = (self.spot, (x, y), time.monotonic())
 
     def event(self, kind, name, x=None, y=None):
-        """kind is look, move, click or type. The arrow stays until the user moves the mouse, see Watch."""
+        """kind is look, move, click or type. The arrow stays until the user moves the mouse, see Watch, or for a moment, see arrow_over."""
         if name not in self.screens:
             return
         self.busy_until = time.monotonic() + self.HOLD
@@ -525,6 +534,7 @@ class Overlay:
             self.go(name)
             self.show_edge(True)
         if kind in ("move", "click"):
+            self.rested = None
             self.point(name, x, y)
 
     def tick(self):
@@ -566,6 +576,7 @@ def cmd_sign(args):
                     event = json.loads(line)
                     if event["kind"] == "rest":              # Claude has let go of the mouse, x and y are on the whole desktop
                         watch.begin(event["x"], event["y"])
+                        overlay.rested = time.monotonic()
                     elif event["kind"] == "free":            # Claude did not get the mouse
                         watch.end()
                         overlay.hide_arrow()
@@ -575,7 +586,7 @@ def cmd_sign(args):
                         overlay.event(**event)
             if overlay.sock in ready:
                 overlay.pump(0)
-            if watch.moved():                                # the user has taken the mouse
+            if watch.moved() or overlay.arrow_over():        # the user has taken the mouse, or nothing happened for a moment
                 watch.end()
                 overlay.hide_arrow()
             if watch.covered is not None:
@@ -940,7 +951,7 @@ class Portal:
             raise Refused(f"Unknown screen {number}. Available: 1 to {len(self.screens)}.")
         return self.screens[number - 1]
 
-    # -- the pointer: there is only one. It is orange while Claude uses it, and normal again when the user moves the mouse --
+    # -- the pointer: there is only one. It is orange while Claude uses it, and normal again when the user moves the mouse or after a moment --
     def user_pointer(self):
         """Where the pointer is now, as a place on the whole desktop, or None if KWin does not say."""
         if self.at is None:                              # did not work before

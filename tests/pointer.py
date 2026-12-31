@@ -45,6 +45,11 @@ o.event("click","B",5,5); ok("Claude clicks there: the orange arrow is shown, wi
 o.event("look","A"); ok("the other screen has its edge",where(o)=="A"); o.event("look","B"); ok("and loses it when Claude goes to the game",where(o) is None)
 o.cover([]); ok("game closed: no edge without a reason",where(o) is None); o.event("look","B"); ok("next look: edge again",where(o)=="B")
 o.busy_until=time.monotonic()-1; o.tick(); ok("calm after a moment",where(o)=="B" and not o.busy); o.busy_until=time.monotonic()-o.IDLE-1; o.tick(); ok("gone when Claude does not use the screen",where(o) is None); o.tick(); o.event("type","A"); ok("back with the next action",where(o)=="A" and o.busy)
+print("the arrow goes away by itself"); o.cover([]); o.hide_arrow(); o.event("click","A",5,5); o.busy_until=0
+ok("while Claude uses the mouse it stays",not o.arrow_over() and o.arrow); o.rested=time.monotonic()-o.STAY+1; ok("a moment after an action it is still there",not o.arrow_over())
+o.rested=time.monotonic()-o.STAY-.1; ok("then it goes, without any movement",o.arrow_over()); o.event("move","A",9,9); ok("a new action starts the time again",o.rested is None and not o.arrow_over())
+o.rested=time.monotonic()-o.STAY_FULL-.1; ok("on the desktop it stays longer than that",not o.arrow_over()); o.cover(["A"]); ok("a game starts there: it goes sooner",o.arrow_over())
+o.cover(["B"]); ok("a game on the other screen changes nothing",not o.arrow_over()); o.hide_arrow(); ok("no arrow, nothing to do",not o.arrow_over() and o.rested is None)
 print("which screens are full, KWin's side"); import subprocess,json
 js="""const sig=()=>{const f=[];return {connect:g=>f.push(g),fire:(...a)=>f.forEach(g=>g(...a))}};const out=[];const callDBus=(...a)=>out.push(a[4]);
 const D2={name:"DP-2",geometry:{x:0,y:268,width:2560,height:1440}},D3={name:"DP-3",geometry:{x:2560,y:0,width:2560,height:1440}},desk={},desk2={};

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.8 (beta)
+
+**The orange pointer no longer stays on the screen.**
+
+- The orange pointer went away only when the normal pointer moved. A full-screen game can hold the pointer, so that it never moves, and a click without a movement was not noticed either: the orange pointer stayed there, also over the game.
+- Now it also goes away by itself: 5 seconds after Claude has let go of the mouse, over a full-screen program after 1.5 seconds. Moving the mouse still removes it at once.
+- 0.9.7 was not released.
+
+LIVE_TEST
+
+SHA-256 of `penguinhands.py` 0.9.8:
+`85876cb74f968ea7e7c9424f6dbf0c05ce5889dcd28f4b71cc206e6a4a02abfa`
+
 ## 0.9.6 (beta)
 
 **Claude can use games and 3D programs that draw their own mouse pointer, drag things, and hold keys.** This version also contains everything from 0.9.5, which was never released on its own.
